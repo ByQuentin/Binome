@@ -202,7 +202,7 @@ function App() {
     (page!=='Fiches' || category!=='SUAP' || s.kind===suapMode) &&
     (page!=='Favoris' || favorites.includes(s.id)) &&
     `${s.title} ${s.summary} ${s.category}`.toLowerCase().includes(query.toLowerCase())
-  ),[category,query,page,favorites]);
+  ),[category,query,page,favorites,suapMode]);
 
   const go = (p:Page) => {
     if ((p==='Quiz' || p==='Favoris') && !user) { setPage('Membre'); setAuthMessage('Connectez-vous pour accéder aux quiz et à vos favoris.'); }
