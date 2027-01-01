@@ -10,6 +10,9 @@ type Page = 'Accueil' | 'Fiches' | 'Outils' | 'Quiz' | 'Favoris' | 'Membre';
 type Sheet = { id: string; category: string; title: string; summary: string; body: string[]; tag: string };
 type QuizQuestion = { id: string; q: string; answers: string[]; correct: number; explain: string };
 type DailyAnswer = { selected_index: number; points: number; question_date: string };
+type AppRole = 'admin' | 'editeur' | 'vip' | 'pompier' | 'association' | 'civil';
+type MemberProfile = { display_name: string | null; role: AppRole; organization_name: string | null };
+const roleLabels: Record<AppRole, string> = { admin: 'Admin', editeur: 'Éditeur', vip: 'VIP', pompier: 'Pompier', association: 'Association', civil: 'Civil' };
 
 const sheets: Sheet[] = [
   { id:'suap-bilan', category:'SUAP', title:'Bilan circonstanciel', summary:'Structurer les premières informations à l’arrivée sur les lieux.', tag:'Mémo', body:['Sécuriser la zone et rechercher les dangers immédiats.','Identifier le nombre de victimes et les circonstances.','Demander les renforts adaptés si nécessaire.','Transmettre un bilan clair, concis et actualisé.'] },
@@ -75,7 +78,11 @@ function App() {
   const [totalPoints,setTotalPoints] = useState(0);
   const [dailySelection,setDailySelection] = useState<number|null>(null);
   const [user,setUser] = useState<User|null>(null);
-    const [authMode,setAuthMode] = useState<'login'|'signup'>('login');
+  const [profile,setProfile] = useState<MemberProfile|null>(null);
+  const [authMode,setAuthMode] = useState<'login'|'signup'>('login');
+  const [signupRole,setSignupRole] = useState<'pompier'|'association'|'civil'>('pompier');
+  const [displayName,setDisplayName] = useState('');
+  const [organizationName,setOrganizationName] = useState('');
   const [email,setEmail] = useState('');
   const [password,setPassword] = useState('');
   const [authMessage,setAuthMessage] = useState('');
@@ -125,6 +132,16 @@ function App() {
     window.addEventListener('online', checkVersion);
     return () => { active = false; window.removeEventListener('online', checkVersion); };
   }, []);
+
+  useEffect(() => {
+    if (!supabase || !user) { setProfile(null); return; }
+    let alive = true;
+    supabase.from('profiles').select('display_name,role,organization_name').eq('id',user.id).maybeSingle().then(({data,error}) => {
+      if (!alive) return;
+      setProfile(!error && data ? data as MemberProfile : null);
+    });
+    return () => { alive = false; };
+  }, [user]);
 
   useEffect(() => {
     if (!user || !supabase) { setFavorites([]); setDailyAnswer(null); setTotalPoints(0); return; }
@@ -182,7 +199,7 @@ function App() {
     if (!supabase) return;
     setAuthBusy(true); setAuthMessage('');
     const result = authMode==='signup'
-      ? await supabase.auth.signUp({email,password})
+      ? await supabase.auth.signUp({email,password,options:{data:{display_name:displayName.trim(),role:signupRole,organization_name:signupRole==='association'?organizationName.trim():null}}})
       : await supabase.auth.signInWithPassword({email,password});
     setAuthBusy(false);
     if (result.error) setAuthMessage(result.error.message);
@@ -310,7 +327,7 @@ function App() {
       </section>}
       {page==='Membre' && <section className="content member-content">
         <div className="page-heading"><span className="eyebrow">ESPACE PERSONNEL</span><h1>{user?'Bienvenue dans BINÔME':'Espace membre'}</h1><p>Un compte gratuit pour retrouver vos favoris et participer aux quiz.</p></div>
-        {!supabase ? <div className="member-card setup-card"><div className="member-icon"><UserRound/></div><h2>Espace membre en préparation</h2><p>La connexion sécurisée sera activée après la configuration du service de comptes BINÔME. Les quiz et les favoris resteront réservés aux membres connectés.</p><span className="setup-status">CONFIGURATION TECHNIQUE À TERMINER</span></div> : user ? <div className="member-card"><div className="member-icon"><UserRound/></div><h2>Vous êtes connecté</h2><p>{user.email}</p><div className="member-benefits"><span><Check/> Quiz et question du jour</span><span><Check/> Favoris synchronisés</span></div><button className="primary-btn wide" onClick={()=>void signOut()}><LogOut size={17}/> Se déconnecter</button></div> : <form className="member-card auth-form" onSubmit={submitAuth}><div className="member-icon"><UserRound/></div><h2>{authMode==='login'?'Connexion':'Créer un compte'}</h2><p>Accès gratuit à vos quiz et favoris.</p><label>Adresse e-mail<input type="email" required autoComplete="email" value={email} onChange={e=>setEmail(e.target.value)} placeholder="vous@exemple.fr"/></label><label>Mot de passe<input type="password" required minLength={8} autoComplete={authMode==='login'?'current-password':'new-password'} value={password} onChange={e=>setPassword(e.target.value)} placeholder="8 caractères minimum"/></label><button className="primary-btn wide" disabled={authBusy}>{authBusy?'Patientez…':authMode==='login'?'Se connecter':'Créer mon compte'}</button><button type="button" className="text-link auth-switch" onClick={()=>{setAuthMode(authMode==='login'?'signup':'login');setAuthMessage('');}}>{authMode==='login'?'Pas encore de compte ? Créer un compte':'Déjà membre ? Se connecter'}</button>{authMessage&&<p className="auth-message">{authMessage}</p>}</form>}
+        {!supabase ? <div className="member-card setup-card"><div className="member-icon"><UserRound/></div><h2>Espace membre en préparation</h2><p>La connexion sécurisée sera activée après la configuration du service de comptes BINÔME. Les quiz et les favoris resteront réservés aux membres connectés.</p><span className="setup-status">CONFIGURATION TECHNIQUE À TERMINER</span></div> : user ? <div className="member-card"><div className="member-icon"><UserRound/></div><h2>{profile?.display_name ? `Bienvenue, ${profile.display_name}` : 'Vous êtes connecté'}</h2><p>{user.email}</p>{profile&&<div className="profile-summary"><span className="profile-role">{roleLabels[profile.role]}</span>{profile.organization_name&&<span>{profile.organization_name}</span>}</div>}<div className="member-benefits"><span><Check/> Quiz et question du jour</span><span><Check/> Favoris synchronisés</span></div><button className="primary-btn wide" onClick={()=>void signOut()}><LogOut size={17}/> Se déconnecter</button></div> : <form className="member-card auth-form" onSubmit={submitAuth}><div className="member-icon"><UserRound/></div><h2>{authMode==='login'?'Connexion':'Créer un compte'}</h2><p>Accès gratuit à vos quiz et favoris.</p>{authMode==='signup'&&<><label>Nom affiché<input type="text" required maxLength={80} autoComplete="name" value={displayName} onChange={e=>setDisplayName(e.target.value)} placeholder="Votre nom ou indicatif"/></label><label>Votre profil<select value={signupRole} onChange={e=>setSignupRole(e.target.value as 'pompier'|'association'|'civil')}><option value="pompier">Pompier</option><option value="association">Association (Croix-Rouge, Protection Civile…)</option><option value="civil">Civil</option></select></label>{signupRole==='association'&&<label>Nom de l’association<input type="text" required maxLength={120} value={organizationName} onChange={e=>setOrganizationName(e.target.value)} placeholder="Nom de votre association"/></label>}</>}<label>Adresse e-mail<input type="email" required autoComplete="email" value={email} onChange={e=>setEmail(e.target.value)} placeholder="vous@exemple.fr"/></label><label>Mot de passe<input type="password" required minLength={8} autoComplete={authMode==='login'?'current-password':'new-password'} value={password} onChange={e=>setPassword(e.target.value)} placeholder="8 caractères minimum"/></label><button className="primary-btn wide" disabled={authBusy}>{authBusy?'Patientez…':authMode==='login'?'Se connecter':'Créer mon compte'}</button><button type="button" className="text-link auth-switch" onClick={()=>{setAuthMode(authMode==='login'?'signup':'login');setAuthMessage('');}}>{authMode==='login'?'Pas encore de compte ? Créer un compte':'Déjà membre ? Se connecter'}</button>{authMessage&&<p className="auth-message">{authMessage}</p>}</form>}
         {authMessage&&!supabase&&<p className="auth-message">{authMessage}</p>}
       </section>}
       </>}
