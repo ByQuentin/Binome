@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { BookOpen, ClipboardList, Users, Plus, Save, Trash2, ArrowLeft, Shield } from 'lucide-react';
+import { BookOpen, ClipboardList, Users, Plus, Save, Trash2, Shield, Search, FileText, Tag, Eye, Pencil, Layers, CheckCircle2 } from 'lucide-react';
 
 type AppRole = 'admin' | 'editeur' | 'vip' | 'pompier' | 'association' | 'civil';
 type Sheet = { id:string; category:string; kind:'Révision'|'Formation'|'Urgence'|null; title:string; summary:string; body:string[]; tag:string; source:string|null; sort_order:number };
@@ -25,6 +25,8 @@ export default function EditorPanel({supabase,isAdmin,currentUserId,onContentCha
   const [selectedQuestion,setSelectedQuestion] = useState<string|null>(null);
   const [selectedMember,setSelectedMember] = useState<string|null>(null);
   const [search,setSearch] = useState('');
+  const [categoryFilter,setCategoryFilter] = useState('Toutes');
+  const [previewContent,setPreviewContent] = useState(false);
   const [busy,setBusy] = useState(false);
   const [message,setMessage] = useState('');
   const [error,setError] = useState('');
@@ -47,7 +49,7 @@ export default function EditorPanel({supabase,isAdmin,currentUserId,onContentCha
 
   const saveSheet = async (event:FormEvent) => {
     event.preventDefault();
-    if(!sheetDraft.title.trim() || !sheetDraft.category.trim() || !sheetDraft.body.length) {setError('Renseignez le titre, la catégorie et au moins une étape.');return;}
+    if(!sheetDraft.title.trim() || !sheetDraft.category.trim() || !sheetDraft.body.some(part=>part.trim())) {setError('Renseignez le titre, la catégorie et le contenu de la fiche.');return;}
     setBusy(true);setError('');setMessage('');
     const id=sheetDraft.id || 'fiche-'+Date.now().toString(36);
     const row={...sheetDraft,id,title:sheetDraft.title.trim(),summary:sheetDraft.summary.trim(),body:sheetDraft.body,source:sheetDraft.source?.trim()||null,updated_by:currentUserId,updated_at:new Date().toISOString(),sort_order:selectedSheet?sheetDraft.sort_order:sheets.length};
@@ -90,12 +92,13 @@ export default function EditorPanel({supabase,isAdmin,currentUserId,onContentCha
     setMessage(isAdmin?'Membre mis à jour.':'Informations du membre mises à jour.');await loadData();
   };
 
-  const selectSheet = (s:Sheet) => {setSelectedSheet(s.id);setSheetDraft({...s,body:[...s.body]});setError('');setMessage('');};
+  const selectSheet = (s:Sheet) => {setSelectedSheet(s.id);setSheetDraft({...s,body:[...s.body]});setPreviewContent(false);setError('');setMessage('');};
   const selectQuestion = (q:Question) => {setSelectedQuestion(q.id);setQuestionDraft({...q,answers:[...q.answers]});setError('');setMessage('');};
   const selectMember = (m:Member) => {setSelectedMember(m.id);setMemberDraft({...m});setError('');setMessage('');};
 
   return <section className="content editor-content">
-    <div className="page-heading"><span className="eyebrow red">ADMINISTRATION BINÔME</span><h1>Espace édition</h1><p>Gérez les fiches, les quiz et les membres de la communauté.</p></div>
+    <div className="admin-heading"><div><span className="eyebrow red">BINÔME / ADMINISTRATION</span><h1>Centre d’administration</h1><p>Gérez les contenus et les accès de la communauté.</p></div><div className="admin-heading-mark"><Shield size={22}/><span>ZONE PRIVÉE</span></div></div>
+    <div className="admin-overview"><div><span>FICHES</span><b>{sheets.length}</b><small>Contenus publiés</small></div><div><span>QUESTIONS</span><b>{questions.length}</b><small>Quiz disponibles</small></div><div><span>MEMBRES</span><b>{members.length}</b><small>Comptes enregistrés</small></div></div>
     <div className="editor-tabs">
       <button className={tab==='Fiches'?'active':''} onClick={()=>{setTab('Fiches');setError('');setMessage('');}}><BookOpen size={17}/> Fiches</button>
       <button className={tab==='Quiz'?'active':''} onClick={()=>{setTab('Quiz');setError('');setMessage('');}}><ClipboardList size={17}/> Quiz</button>
@@ -103,16 +106,21 @@ export default function EditorPanel({supabase,isAdmin,currentUserId,onContentCha
     </div>
     {error&&<div className="editor-alert error">{error}</div>}{message&&<div className="editor-alert success">{message}</div>}
     {tab==='Fiches'&&<div className="editor-layout">
-      <div className="editor-list-panel"><div className="editor-panel-head"><b>Toutes les fiches</b><button className="editor-add" onClick={()=>{setSelectedSheet(null);setSheetDraft(emptySheet());setError('');setMessage('');}}><Plus size={16}/> Nouvelle</button></div><input className="editor-search" value={search} onChange={e=>setSearch(e.target.value)} placeholder="Rechercher…"/><div className="editor-items">{sheets.filter(s=>(s.title+' '+s.category).toLowerCase().includes(search.toLowerCase())).map(s=><button key={s.id} className={selectedSheet===s.id?'selected':''} onClick={()=>selectSheet(s)}><span><b>{s.title}</b><small>{s.category}{s.kind?' · '+s.kind:''}</small></span><span>›</span></button>)}</div></div>
-      <form className="editor-form" onSubmit={saveSheet}><div className="editor-form-head"><div><span className="eyebrow">CONTENU</span><h2>{selectedSheet?'Modifier la fiche':'Créer une fiche'}</h2></div>{selectedSheet&&<button type="button" className="editor-delete" onClick={()=>void deleteSheet(selectedSheet)} disabled={busy}><Trash2 size={16}/></button>}</div>
-        <label>Catégorie<input required value={sheetDraft.category} onChange={e=>setSheetDraft({...sheetDraft,category:e.target.value.toUpperCase()})} list="editor-categories"/><datalist id="editor-categories">{sheetCategories.map(c=><option key={c} value={c}/>)}</datalist></label>
-        <label>Type de fiche<select value={sheetDraft.kind??''} onChange={e=>setSheetDraft({...sheetDraft,kind:(e.target.value||null) as Sheet['kind']})}><option value="">Fiche classique</option><option value="Révision">Révision</option><option value="Formation">Formation</option><option value="Urgence">Urgence</option></select></label>
-        <label>Titre<input required value={sheetDraft.title} onChange={e=>setSheetDraft({...sheetDraft,title:e.target.value})}/></label>
-        <label>Résumé<input value={sheetDraft.summary} onChange={e=>setSheetDraft({...sheetDraft,summary:e.target.value})}/></label>
-        <div className="editor-two-cols"><label>Étiquette<input value={sheetDraft.tag} onChange={e=>setSheetDraft({...sheetDraft,tag:e.target.value})}/></label><label>Ordre<input type="number" value={sheetDraft.sort_order} onChange={e=>setSheetDraft({...sheetDraft,sort_order:Number(e.target.value)})}/></label></div>
-        <label>Étapes / contenu <small>Une ligne = une étape</small><textarea rows={9} required value={sheetDraft.body.join('\n')} onChange={e=>setSheetDraft({...sheetDraft,body:e.target.value.split('\n').map(x=>x.trim()).filter(Boolean)})}/></label>
-        <label>Référence / source<input value={sheetDraft.source??''} onChange={e=>setSheetDraft({...sheetDraft,source:e.target.value})}/></label>
-        <button className="primary-btn wide" disabled={busy}><Save size={16}/> {busy?'Enregistrement…':'Enregistrer la fiche'}</button>
+      <div className="editor-list-panel editor-sheet-library"><div className="editor-panel-head"><div><span className="eyebrow">BIBLIOTHÈQUE</span><b>Toutes les fiches</b></div><button className="editor-add" onClick={()=>{setSelectedSheet(null);setSheetDraft(emptySheet());setPreviewContent(false);setError('');setMessage('');}}><Plus size={16}/> Nouvelle fiche</button></div><div className="editor-search-wrap"><Search size={16}/><input className="editor-search" value={search} onChange={e=>setSearch(e.target.value)} placeholder="Titre, mot-clé…"/></div><label className="editor-filter-label">Filtrer par catégorie<select value={categoryFilter} onChange={e=>setCategoryFilter(e.target.value)}><option value="Toutes">Toutes les catégories</option>{sheetCategories.map(c=><option key={c} value={c}>{c}</option>)}</select></label><div className="editor-list-count">{sheets.filter(s=>(s.title+' '+s.category+' '+s.summary).toLowerCase().includes(search.toLowerCase())&&(categoryFilter==='Toutes'||s.category===categoryFilter)).length} fiche(s) affichée(s)</div><div className="editor-items">{sheets.filter(s=>(s.title+' '+s.category+' '+s.summary).toLowerCase().includes(search.toLowerCase())&&(categoryFilter==='Toutes'||s.category===categoryFilter)).map(s=><button key={s.id} className={selectedSheet===s.id?'selected':''} onClick={()=>selectSheet(s)}><span className="editor-item-icon"><FileText size={16}/></span><span className="editor-item-copy"><b>{s.title}</b><small><Tag size={11}/>{s.category}{s.kind?' · '+s.kind:''}</small></span><span className="editor-item-arrow">›</span></button>)}</div></div>
+      <form className="editor-form editor-sheet-editor" onSubmit={saveSheet}><div className="editor-form-head"><div><span className="eyebrow">{selectedSheet?'ÉDITION DU CONTENU':'NOUVEAU CONTENU'}</span><h2>{selectedSheet?'Modifier la fiche':'Créer une fiche'}</h2><p>Les champs essentiels sont regroupés pour une saisie rapide.</p></div>{selectedSheet&&<button type="button" className="editor-delete" onClick={()=>void deleteSheet(selectedSheet)} disabled={busy} title="Supprimer la fiche"><Trash2 size={16}/></button>}</div>
+        <div className="editor-form-section"><div className="editor-section-title"><span>01</span><div><b>Identification</b><small>Classement et informations principales</small></div></div>
+          <div className="editor-field-grid"><label>Catégorie <select required value={sheetDraft.category} onChange={e=>setSheetDraft({...sheetDraft,category:e.target.value})}>{sheetCategories.map(c=><option key={c} value={c}>{c}</option>)}</select></label><label>Type de fiche <select value={sheetDraft.kind??''} onChange={e=>setSheetDraft({...sheetDraft,kind:(e.target.value||null) as Sheet['kind']})}><option value="">Fiche classique</option><option value="Révision">Révision</option><option value="Formation">Formation</option><option value="Urgence">Urgence</option></select></label></div>
+          <label>Titre de la fiche<input required maxLength={120} value={sheetDraft.title} onChange={e=>setSheetDraft({...sheetDraft,title:e.target.value})} placeholder="Ex. : Reconnaissance initiale"/></label>
+          <label>Résumé <small>Phrase courte affichée dans la bibliothèque</small><input maxLength={220} value={sheetDraft.summary} onChange={e=>setSheetDraft({...sheetDraft,summary:e.target.value})} placeholder="Décrivez le contenu en quelques mots"/></label>
+          <div className="editor-field-grid"><label>Étiquette <input maxLength={40} value={sheetDraft.tag} onChange={e=>setSheetDraft({...sheetDraft,tag:e.target.value})} placeholder="Ex. : PSE1, GDO…"/></label><label>Ordre d’affichage <input type="number" value={sheetDraft.sort_order} onChange={e=>setSheetDraft({...sheetDraft,sort_order:Number(e.target.value)})}/></label></div>
+        </div>
+        <div className="editor-form-section editor-writing-section"><div className="editor-section-title"><span>02</span><div><b>Rédaction de la fiche</b><small>Un véritable espace de rédaction, sans contrainte de longueur de ligne</small></div></div>
+          <div className="editor-writing-toolbar"><span><Pencil size={14}/> ÉDITEUR DE TEXTE</span><button type="button" onClick={()=>setPreviewContent(!previewContent)}><Eye size={14}/>{previewContent?'Reprendre la rédaction':'Aperçu du texte'}</button></div>
+          {previewContent?<div className="editor-writing-preview">{sheetDraft.body.map((part,i)=><p key={i}>{part}</p>)}{!sheetDraft.body.length&&<span>Le contenu de la fiche apparaîtra ici.</span>}</div>:<textarea className="editor-body-input" aria-label="Contenu complet de la fiche" required rows={16} spellCheck value={sheetDraft.body.join('\n\n')} onChange={e=>setSheetDraft({...sheetDraft,body:e.target.value.split(/\n\s*\n/).map(x=>x.trim()).filter(Boolean)})} placeholder="Rédigez votre fiche ici…\n\nSéparez les paragraphes avec une ligne vide. Vous pouvez écrire librement, comme dans un document."/ >}
+          <div className="editor-writing-foot"><span>{sheetDraft.body.join(' ').trim().length} caractères</span><span>{sheetDraft.body.filter(p=>p.trim()).length} paragraphe(s)</span></div>
+        </div>
+        <div className="editor-form-section"><div className="editor-section-title"><span>03</span><div><b>Références</b><small>Source documentaire ou référentiel</small></div></div><label>Référence / source<input value={sheetDraft.source??''} onChange={e=>setSheetDraft({...sheetDraft,source:e.target.value})} placeholder="Ex. : RTN PSE — juillet 2026"/></label></div>
+        <div className="editor-save-row"><span><CheckCircle2 size={15}/> Les modifications ne sont publiées qu’après enregistrement.</span><button className="primary-btn" disabled={busy}><Save size={16}/> {busy?'Enregistrement…':'Enregistrer la fiche'}</button></div>
       </form>
     </div>}
     {tab==='Quiz'&&<div className="editor-layout">
