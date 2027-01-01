@@ -10,6 +10,7 @@ const pages: Record<LegalPageKey, { eyebrow: string; intro: string; sections: { 
       { title: 'Édition du service', body: [
         'Nom public de l’éditeur : ByQuentin (pseudonyme).',
         'Statut : personne physique éditant le service à titre non professionnel, dans le cadre d’un projet personnel ouvert au public.',
+        'Zone d’établissement : département de l’Allier, France. Aucune adresse personnelle n’est publiée.',
         'Contact : contact@byquentin.fr.',
         'Conformément à l’article 6, III, 2 de la loi n° 2004-575 du 21 juin 2004 pour la confiance dans l’économie numérique, l’éditeur non professionnel qui a communiqué ses éléments d’identification à son hébergeur peut préserver son anonymat dans les mentions publiques. Les informations d’identification requises ont été communiquées à l’hébergeur.'
       ]},
