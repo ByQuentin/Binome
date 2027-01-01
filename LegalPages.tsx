@@ -69,7 +69,7 @@ const pages: Record<LegalPageKey, { eyebrow: string; intro: string; sections: { 
         'Contact pour toute question ou demande relative aux données personnelles : contact@byquentin.fr.'
       ]},
       { title: 'Données traitées', body: [
-        'Compte : adresse e-mail, nom affiché, identifiant technique du compte, rôle attribué et informations de création du compte.',
+        'Compte : adresse e-mail, nom affiché, identifiant technique du compte, rôle attribué, informations de création du compte et, pour les nouvelles inscriptions, version des conditions acceptées et horodatage de cette acceptation.',
         'Fonctionnalités : identifiants des fiches ajoutées aux favoris, réponses et dates de participation aux quiz, ainsi que les points associés et les éventuels ajustements de score.',
         'Connexion Google : si cette méthode est choisie, Google transmet les informations nécessaires à l’authentification, notamment un identifiant de compte et les informations de profil autorisées.',
         'Données techniques : informations de connexion et journaux techniques susceptibles d’être traités par les prestataires d’hébergement et de sécurité, notamment l’adresse IP, le navigateur et les requêtes nécessaires au fonctionnement du site.',
@@ -97,7 +97,7 @@ const pages: Record<LegalPageKey, { eyebrow: string; intro: string; sections: { 
       { title: 'Vos droits', body: [
         'Vous pouvez demander l’accès à vos données, leur rectification, leur effacement, la limitation du traitement ou, lorsque les conditions sont réunies, leur portabilité et vous opposer à certains traitements.',
         'Pour exercer vos droits, écrivez à contact@byquentin.fr depuis l’adresse associée au compte en précisant la demande. Une vérification raisonnable de votre identité pourra être demandée. Une réponse est apportée dans les délais prévus par le RGPD.',
-        'Vous pouvez également introduire une réclamation auprès de la CNIL : https://www.cnil.fr.'
+        'Vous pouvez également introduire une réclamation auprès de la CNIL.'
       ]},
       { title: 'Sécurité et mise à jour', body: [
         'Des mesures techniques et organisationnelles adaptées sont mises en œuvre, notamment le recours à des prestataires spécialisés et à des connexions chiffrées. Aucun service en ligne ne peut toutefois garantir une sécurité absolue.',
