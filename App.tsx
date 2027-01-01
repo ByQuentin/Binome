@@ -122,7 +122,7 @@ const nav: {label:Page; icon:any}[] = [
 const nominalLoss: Record<string, {flow:number; loss:number}> = {
   '45': {flow:250,loss:1.5}, '70': {flow:500,loss:0.55}, '110': {flow:1000,loss:0.28}
 };
-const APP_VERSION = '0.20.1';
+const APP_VERSION = '0.21.0';
 const supabaseUrl = (import.meta.env.VITE_SUPABASE_URL as string | undefined) || 'https://jmljypcvhxhidmcuecik.supabase.co';
 const supabaseAnonKey = (import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined) || 'sb_publishable_zFNLejwB5eGod9lREqaXlg_uhce60Q_';
 const supabase: SupabaseClient = createClient(supabaseUrl, supabaseAnonKey);
@@ -808,11 +808,11 @@ function App() {
       {['Mentions légales','Conditions d’utilisation','Confidentialité','Cookies','Avertissement opérationnel','Données personnelles'].includes(page) && <LegalPages page={page as LegalPageKey} onNavigate={go}/>}
       {page==='Édition' && profile && (profile.role==='admin'||profile.role==='editeur') && <EditorPanel supabase={supabase} isAdmin={profile.role==='admin'} currentUserId={user?.id??''} onContentChanged={refreshContent}/>}
       {page==='Accueil' && <section className="content home-content">
-        <div className="home-heading">
+        <div className="home-heading home-welcome-panel">
           <div className="home-heading-copy">
-            <span className="eyebrow red">VOTRE ESPACE POMPIER</span>
-            <h1>Tout votre métier,<br/><em>au même endroit.</em></h1>
-            <p>Les ressources utiles pour préparer, intervenir et progresser.</p>
+            <span className="eyebrow red">VOTRE QUOTIDIEN DE POMPIER</span>
+            <h1>Préparer.<br/><em>Intervenir. Progresser.</em></h1>
+            <p>Les bons repères, les bons outils et l’entraînement pour chaque mission.</p>
           </div>
           <div className={`home-connectivity ${isOnline?'online':'offline'}`}><i/>{isOnline?'Connecté':'Hors ligne'}</div>
         </div>
@@ -822,7 +822,7 @@ function App() {
           <span className="home-intervention-cta">Ouvrir <ArrowRight size={16}/></span>
         </button>
         <div className="home-section-heading">
-          <div><span>VOTRE QUOTIDIEN</span><h2>Accès rapide</h2></div>
+          <div><span>TOUT À PORTÉE DE MAIN</span><h2>Vos ressources</h2></div>
         </div>
         <div className="home-quick-links">
           <button className="home-quick-link" onClick={()=>go('Fiches')}>
@@ -842,7 +842,7 @@ function App() {
           </button>
         </div>
         <div className="home-section-heading home-latest-heading">
-          <div><span>POUR RESTER PRÊT</span><h2>Fiches à consulter</h2></div>
+          <div><span>LES BONS RÉFLEXES</span><h2>À consulter</h2></div>
           <button className="text-link" onClick={()=>go('Fiches')}>Toutes les fiches <ArrowRight size={15}/></button>
         </div>
         <div className="sheet-list">{sheets.filter(s=>s.kind==='Urgence'&&(profile?.role!=='civil'||s.category==='SUAP')).slice(0,3).map(s=><SheetRow key={s.id} sheet={s} onOpen={openSheet} saved={favorites.includes(s.id)} onSave={toggleFav} canSave={!!user}/>)}</div>
