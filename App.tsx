@@ -121,11 +121,34 @@ const nav: {label:Page; icon:any}[] = [
 const nominalLoss: Record<string, {flow:number; loss:number}> = {
   '45': {flow:250,loss:1.5}, '70': {flow:500,loss:0.55}, '110': {flow:1000,loss:0.28}
 };
-const APP_VERSION = '0.17.0';
+const APP_VERSION = '0.18.0';
 const supabaseUrl = (import.meta.env.VITE_SUPABASE_URL as string | undefined) || 'https://jmljypcvhxhidmcuecik.supabase.co';
 const supabaseAnonKey = (import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined) || 'sb_publishable_zFNLejwB5eGod9lREqaXlg_uhce60Q_';
 const supabase: SupabaseClient = createClient(supabaseUrl, supabaseAnonKey);
 
+type RouteState = { page:Page; intervention:boolean; section:'menu'|'fiches-suap'|'fiches-autre'|'commandement'|'tools'; sheetSlug:string|null; quizSlug:string|null };
+const routeBase = import.meta.env.BASE_URL.replace(/\/$/,'');
+function routeSlug(value:string) { return value.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,''); }
+function sheetRouteSlug(sheet:Sheet) { return `${routeSlug(sheet.category)}/${routeSlug(sheet.title)}-${routeSlug(sheet.kind??'fiche')}`; }
+function readAppRoute(pathname:string):RouteState {
+  const relative = routeBase && pathname.startsWith(routeBase) ? pathname.slice(routeBase.length) : pathname;
+  const parts = relative.split('/').filter(Boolean); const root = parts[0] ?? '';
+  const base = {intervention:false,section:'menu' as const,sheetSlug:null as string|null,quizSlug:null as string|null};
+  if(root==='intervention') { const sections:Record<string,RouteState['section']> = {suap:'fiches-suap',divers:'fiches-autre',commandement:'commandement',outils:'tools'}; return {...base,page:'Accueil',intervention:true,section:sections[parts[1]]??'menu',sheetSlug:parts.length>2?parts.slice(2).join('/'):null}; }
+  if(root==='fiches') return {...base,page:'Fiches',sheetSlug:parts.length>1?parts.slice(1).join('/'):null};
+  if(root==='outils') return {...base,page:'Outils'}; if(root==='quiz') return {...base,page:'Quiz',quizSlug:parts[1]??null};
+  if(root==='favoris') return {...base,page:'Favoris'}; if(root==='membre') return {...base,page:'Membre'}; if(root==='edition') return {...base,page:'Édition'};
+  return {...base,page:'Accueil'};
+}
+function appPathFor(page:Page,opened:Sheet|null,intervention:boolean,section:RouteState['section'],interventionSheet:Sheet|null,quizCategory:string|null) {
+  let path:string;
+  if(intervention) { const sections:Record<RouteState['section'],string> = {menu:'','fiches-suap':'suap','fiches-autre':'divers',commandement:'commandement',tools:'outils'}; path='/intervention'+(sections[section]?'/'+sections[section]:'')+(interventionSheet?'/'+sheetRouteSlug(interventionSheet):''); }
+  else if(opened) path='/fiches/'+sheetRouteSlug(opened);
+  else if(page==='Quiz'&&quizCategory) path='/quiz/'+routeSlug(quizCategory);
+  else path=({'Accueil':'/','Fiches':'/fiches','Outils':'/outils','Quiz':'/quiz','Favoris':'/favoris','Membre':'/membre','Édition':'/edition'} as Record<Page,string>)[page];
+  return `${routeBase}${path}` || '/';
+}
+const initialRoute = readAppRoute(window.location.pathname);
 function localDateKey() {
   const d = new Date();
   return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');
@@ -144,7 +167,9 @@ function dailyQuestionIndex(dateKey:string,total:number) {
 }
 
 function App() {
-  const [page,setPage] = useState<Page>('Accueil');
+  const [page,setPage] = useState<Page>(initialRoute.page);
+  const [routeReady,setRouteReady] = useState(!initialRoute.sheetSlug);
+  const [pendingSheetSlug,setPendingSheetSlug] = useState<string|null>(initialRoute.sheetSlug);
   const [theme,setTheme] = useState<'dark'|'light'>(() => {
     try {
       const saved = window.localStorage.getItem('binome-theme');
@@ -165,9 +190,10 @@ function App() {
   const [sheetMode,setSheetMode] = useState<'Formation'|'Urgence'>('Urgence');
   const [favorites,setFavorites] = useState<string[]>([]);
   const [sheets,setSheets] = useState<Sheet[]>(initialSheets.filter(s=>s.kind!=='Révision'));
+  const [contentReady,setContentReady] = useState(false);
   const [quizSetsState,setQuizSetsState] = useState<Record<string,QuizQuestion[]>>(quizSets);
   const [opened,setOpened] = useState<Sheet|null>(null);
-  const [quizCategory,setQuizCategory] = useState<string|null>(null);
+  const [quizCategory,setQuizCategory] = useState<string|null>(()=>initialRoute.quizSlug?Object.keys(quizSets).find(value=>routeSlug(value)===initialRoute.quizSlug)??null:null);
   const [quizIndex,setQuizIndex] = useState(0);
   const [quizAnswer,setQuizAnswer] = useState<number|null>(null);
   const [dailyAnswer,setDailyAnswer] = useState<DailyAnswer|null>(null);
@@ -188,8 +214,8 @@ function App() {
   const [password,setPassword] = useState('');
   const [authMessage,setAuthMessage] = useState('');
   const [authBusy,setAuthBusy] = useState(false);
-  const [intervention,setIntervention] = useState(false);
-  const [interventionSection,setInterventionSection] = useState<'menu'|'fiches-suap'|'fiches-autre'|'commandement'|'tools'>('menu');
+  const [intervention,setIntervention] = useState(initialRoute.intervention);
+  const [interventionSection,setInterventionSection] = useState<RouteState['section']>(initialRoute.section);
   const [interventionSheet,setInterventionSheet] = useState<Sheet|null>(null);
   const [interventionBlock,setInterventionBlock] = useState<string|null>(null);
   const goInterventionSection = (section: typeof interventionSection) => { if(profile?.role==='civil'&&(section==='fiches-autre'||section==='commandement')) return; setInterventionSection(section); setInterventionBlock(null); setInterventionSheet(null); setQuery(''); };
@@ -269,8 +295,38 @@ function App() {
       for (const category of Object.keys(grouped)) grouped[category].sort((a,b)=>a.q.localeCompare(b.q,'fr'));
       setQuizSetsState(grouped);
     }
+    setContentReady(true);
   };
   useEffect(()=>{void refreshContent();},[]);
+
+  useEffect(() => {
+    if (!pendingSheetSlug || !contentReady) return;
+    const match = sheets.find(sheet => sheetRouteSlug(sheet) === pendingSheetSlug);
+    if (match) { if (intervention) setInterventionSheet(match); else setOpened(match); }
+    setPendingSheetSlug(null);
+    setRouteReady(true);
+  },[pendingSheetSlug,contentReady,sheets,intervention]);
+
+  useEffect(() => {
+    const onPopState = () => {
+      const route = readAppRoute(window.location.pathname);
+      setRouteReady(false); setPage(route.page); setIntervention(route.intervention);
+      setInterventionSection(route.section); setOpened(null); setInterventionSheet(null);
+      setPendingSheetSlug(route.sheetSlug);
+      setQuizCategory(route.quizSlug ? Object.keys(quizSets).find(value=>routeSlug(value)===route.quizSlug)??null : null);
+      setMenuOpen(false);
+      if (!route.sheetSlug) setRouteReady(true);
+    };
+    window.addEventListener('popstate',onPopState);
+    return () => window.removeEventListener('popstate',onPopState);
+  },[]);
+
+  useEffect(() => {
+    if (!routeReady || pendingSheetSlug) return;
+    const target = appPathFor(page,opened,intervention,interventionSection,interventionSheet,quizCategory);
+    if (window.location.pathname !== target) window.history.pushState({},'',target);
+  },[page,opened,intervention,interventionSection,interventionSheet,quizCategory,routeReady,pendingSheetSlug]);
+
 
   useEffect(() => {
     if (!supabase) return;
@@ -426,8 +482,10 @@ function App() {
   const go = (p:Page) => {
     if ((p==='Quiz' || p==='Favoris') && !user) { setPage('Membre'); setAuthMessage('Connectez-vous pour accéder aux quiz et à vos favoris.'); }
     else setPage(p);
-    setOpened(null); setMenuOpen(false); setQuery(''); setCategory('TOUT');
+    setOpened(null); setIntervention(false); setInterventionSheet(null); setInterventionSection('menu');
+    setQuizCategory(null); setMenuOpen(false); setQuery(''); setCategory('TOUT');
   };
+  const openSheet = (sheet:Sheet) => { setPage('Fiches'); setIntervention(false); setOpened(sheet); setMenuOpen(false); };
   const toggleFav = async (id:string) => {
     if (!user || !supabase) { go('Membre'); return; }
     if (favorites.includes(id)) {
@@ -695,14 +753,14 @@ function App() {
           <div><span>POUR RESTER PRÊT</span><h2>Fiches à consulter</h2></div>
           <button className="text-link" onClick={()=>go('Fiches')}>Toutes les fiches <ArrowRight size={15}/></button>
         </div>
-        <div className="sheet-list">{sheets.filter(s=>s.kind==='Urgence'&&(profile?.role!=='civil'||s.category==='SUAP')).slice(0,3).map(s=><SheetRow key={s.id} sheet={s} onOpen={setOpened} saved={favorites.includes(s.id)} onSave={toggleFav} canSave={!!user}/>)}</div>
+        <div className="sheet-list">{sheets.filter(s=>s.kind==='Urgence'&&(profile?.role!=='civil'||s.category==='SUAP')).slice(0,3).map(s=><SheetRow key={s.id} sheet={s} onOpen={openSheet} saved={favorites.includes(s.id)} onSave={toggleFav} canSave={!!user}/>)}</div>
       </section>}
       {(page==='Fiches'||page==='Favoris') && <section className="content fiches-content">
         <div className="page-heading"><span className="eyebrow">BASE DE CONNAISSANCES</span><h1>{page==='Favoris'?'Vos favoris':'Fiches mémo'}</h1><p>Retrouvez rapidement les repères classés par domaine.</p></div>
         <div className="search-wrap"><Search size={18}/><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Rechercher une fiche, un thème…"/>{query&&<button onClick={()=>setQuery('')}><X size={16}/></button>}</div>
         {page==='Fiches'&&<div className="chips">{sheetCategories.map(c=><button key={c} className={category===c?'selected':''} onClick={()=>setCategory(c)}>{c}</button>)}</div>}
         {page==='Fiches'&&<div className="suap-mode-switch" role="group" aria-label="Mode de consultation des fiches"><button className={sheetMode==='Formation'?'selected formation':''} onClick={()=>setSheetMode('Formation')}><b>Formation</b><small>Comprendre et approfondir</small></button><button className={sheetMode==='Urgence'?'selected situation':''} onClick={()=>setSheetMode('Urgence')}><b>Urgence</b><small>Retrouver les réflexes essentiels</small></button></div>}<div className="result-count">{filtered.length} FICHE{filtered.length>1?'S':''}</div>
-        <div className="sheet-list">{filtered.map(s=><SheetRow key={s.id} sheet={s} onOpen={setOpened} saved={favorites.includes(s.id)} onSave={toggleFav} canSave={!!user}/>)}
+        <div className="sheet-list">{filtered.map(s=><SheetRow key={s.id} sheet={s} onOpen={openSheet} saved={favorites.includes(s.id)} onSave={toggleFav} canSave={!!user}/>)}
           {filtered.length===0&&<div className="empty"><Bookmark size={26}/><b>Aucun résultat</b><span>Essayez un autre mot-clé ou une autre catégorie.</span></div>}
         </div>
       </section>}
