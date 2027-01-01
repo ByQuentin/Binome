@@ -74,3 +74,11 @@ Une fois connecté, l'utilisateur peut changer son mot de passe depuis **Espace 
 ### Déploiement GitHub Pages
 
 Le workflow `.github/workflows/deploy.yml` construit l'application et la publie sur GitHub Pages. Les variables de dépôt `VITE_SUPABASE_URL` et `VITE_SUPABASE_ANON_KEY` peuvent remplacer les valeurs publiques par défaut si nécessaire. Ne jamais utiliser une clé secrète ou `service_role` côté client.
+
+
+## Interface et mises à jour
+
+- Thème clair ou sombre, mémorisé sur l'appareil.
+- Interface responsive, avec navigation adaptée au mobile.
+- Vérification automatique des nouvelles versions et activation du service worker.
+- Les polices sont locales/système afin de limiter les dépendances réseau et de préserver l'accès hors connexion.

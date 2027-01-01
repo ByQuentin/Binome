@@ -1,11 +1,10 @@
 const BASE = new URL('./', self.location).pathname;
-const CACHE = 'binome-shell-v3';
+const CACHE = 'binome-shell-v6';
 const CORE = [
   BASE,
   `${BASE}index.html`,
   `${BASE}manifest.webmanifest`,
-  `${BASE}binome-icon.svg`,
-  `${BASE}version.json`
+  `${BASE}binome-icon.svg`
 ];
 
 self.addEventListener('install', (event) => {
@@ -26,36 +25,20 @@ self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return;
   const url = new URL(event.request.url);
   if (url.origin !== self.location.origin || !url.pathname.startsWith(BASE)) return;
+  if (url.pathname === `${BASE}version.json`) return;
 
-  const isFreshContent = event.request.mode === 'navigate' ||
-    url.pathname.endsWith('/index.html') ||
-    url.pathname.endsWith('/version.json');
-
-  if (isFreshContent) {
-    event.respondWith(
-      fetch(event.request, { cache: 'no-store' }).then((response) => {
-        if (response.ok) {
-          const copy = response.clone();
-          caches.open(CACHE).then((cache) => cache.put(event.request, copy));
-        }
-        return response;
-      }).catch(() =>
-        caches.match(event.request).then((cached) => cached || caches.match(`${BASE}index.html`))
-      )
-    );
-    return;
-  }
-
+  // Network-first prevents an old JS/CSS bundle from surviving a new deployment.
   event.respondWith(
-    caches.match(event.request).then((cached) => {
-      if (cached) return cached;
-      return fetch(event.request).then((response) => {
-        if (response.ok) {
-          const copy = response.clone();
-          caches.open(CACHE).then((cache) => cache.put(event.request, copy));
-        }
-        return response;
-      }).catch(() => caches.match(`${BASE}index.html`));
-    })
+    fetch(event.request).then((response) => {
+      if (response.ok) {
+        const copy = response.clone();
+        caches.open(CACHE).then((cache) => cache.put(event.request, copy));
+      }
+      return response;
+    }).catch(() =>
+      caches.match(event.request).then((cached) =>
+        cached || caches.match(`${BASE}index.html`)
+      )
+    )
   );
 });

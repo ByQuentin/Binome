@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import {
   Activity, ArrowRight, BookOpen, Bookmark, BookmarkCheck, Check, ChevronRight,
   ClipboardList, Clock3, Flame, Gauge, HeartPulse, Home, Info, LogIn, LogOut,
-  Menu, Search, Shield, Target, UserRound, Wrench, X, LockKeyhole, Save
+  Menu, Search, Shield, Target, UserRound, Wrench, X, LockKeyhole, Save, Sun, Moon
 } from 'lucide-react';
 import { createClient, type SupabaseClient, type User } from '@supabase/supabase-js';
 import EditorPanel from './EditorPanel';
@@ -15,6 +15,7 @@ type DailyAnswer = { selected_index: number; points: number; question_date: stri
 type AppRole = 'admin' | 'editeur' | 'vip' | 'pompier' | 'association' | 'civil';
 type MemberProfile = { display_name: string | null; role: AppRole; organization_name: string | null };
 const roleLabels: Record<AppRole, string> = { admin: 'Admin', editeur: 'Éditeur', vip: 'VIP', pompier: 'Pompier', association: 'Association', civil: 'Civil' };
+type BeforeInstallPromptEvent = Event & { prompt: () => Promise<void>; userChoice: Promise<{ outcome: 'accepted' | 'dismissed'; platform: string }> };
 
 const initialSheets: Sheet[] = [
   { id:'suap-bilan-situation', category:'SUAP', kind:'Urgence', title:'Bilan initial', summary:'Les premiers repères à recueillir et transmettre.', tag:'PSE1', source:'RTN PSE — juillet 2026, processus général pour toute intervention.', body:['Sécuriser la zone et rechercher les dangers immédiats. Ne vous exposez pas et signalez tout danger non maîtrisable.','Identifier la nature de l’intervention, le nombre de victimes et les circonstances.','Au contact de la victime, rechercher une plainte et les menaces vitales selon les regards prévus au référentiel.','Traiter sans délai une hémorragie grave ou une obstruction des voies aériennes, dans le cadre de votre formation.','Transmettre un bilan structuré et demander les moyens ou avis nécessaires selon l’organisation de votre service.','Poursuivre les bilans et la surveillance : toute évolution peut modifier les priorités.'] },
@@ -77,7 +78,7 @@ const nav: {label:Page; icon:any}[] = [
 const nominalLoss: Record<string, {flow:number; loss:number}> = {
   '45': {flow:250,loss:1.5}, '70': {flow:500,loss:0.55}, '110': {flow:1000,loss:0.28}
 };
-const APP_VERSION = '0.7.1';
+const APP_VERSION = '0.8.0';
 const supabaseUrl = (import.meta.env.VITE_SUPABASE_URL as string | undefined) || 'https://jmljypcvhxhidmcuecik.supabase.co';
 const supabaseAnonKey = (import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined) || 'sb_publishable_zFNLejwB5eGod9lREqaXlg_uhce60Q_';
 const supabase: SupabaseClient = createClient(supabaseUrl, supabaseAnonKey);
@@ -89,6 +90,21 @@ function localDateKey() {
 
 function App() {
   const [page,setPage] = useState<Page>('Accueil');
+  const [theme,setTheme] = useState<'dark'|'light'>(() => {
+    try {
+      const saved = window.localStorage.getItem('binome-theme');
+      if (saved === 'dark' || saved === 'light') return saved;
+      return window.matchMedia?.('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
+    } catch { return 'dark'; }
+  });
+  const [isOnline,setIsOnline] = useState(() => navigator.onLine);
+  const [installPrompt,setInstallPrompt] = useState<BeforeInstallPromptEvent|null>(null);
+  const [showInstallHelp,setShowInstallHelp] = useState(false);
+  const [installDismissed,setInstallDismissed] = useState(() => {
+    try { return window.localStorage.getItem('binome-install-dismissed') === '1'; } catch { return false; }
+  });
+  const [isInstallableDevice,setIsInstallableDevice] = useState(false);
+  const [isIosDevice,setIsIosDevice] = useState(false);
   const [query,setQuery] = useState('');
   const [category,setCategory] = useState('TOUT');
   const [sheetMode,setSheetMode] = useState<'Révision'|'Formation'|'Urgence'>('Urgence');
@@ -135,8 +151,49 @@ function App() {
   const [floodArea,setFloodArea] = useState('100');
   const [floodDepth,setFloodDepth] = useState('20');
 
-  const refreshContent = async () => {
-    if (!supabase) return;
+  useEffect(() => {
+    try { window.localStorage.setItem('binome-theme',theme); } catch { /* Le thème reste utilisable sans stockage local. */ }
+    document.documentElement.dataset.theme = theme;
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content',theme==='dark'?'#111318':'#f3f5f7');
+  },[theme]);
+
+  useEffect(() => {
+    const ua = navigator.userAgent || '';
+    const ios = /iPad|iPhone|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    const standalone = window.matchMedia('(display-mode: standalone)').matches || (navigator as Navigator & {standalone?: boolean}).standalone === true;
+    const mobile = window.matchMedia('(max-width: 767px)').matches || /Android|iPhone|iPad|iPod/i.test(ua);
+    setIsIosDevice(ios);
+    setIsInstallableDevice(mobile && !standalone);
+    if (standalone) setInstallDismissed(true);
+    const onBeforeInstall = (event: Event) => {
+      event.preventDefault();
+      setInstallPrompt(event as BeforeInstallPromptEvent);
+    };
+    const onInstalled = () => { setInstallPrompt(null); setInstallDismissed(true); setShowInstallHelp(false); };
+    window.addEventListener('beforeinstallprompt',onBeforeInstall);
+    window.addEventListener('appinstalled',onInstalled);
+    return () => { window.removeEventListener('beforeinstallprompt',onBeforeInstall); window.removeEventListener('appinstalled',onInstalled); };
+  },[]);
+
+  const installApp = async () => {
+    if (!installPrompt) { setShowInstallHelp(true); return; }
+    await installPrompt.prompt();
+    const choice = await installPrompt.userChoice;
+    if (choice.outcome === 'accepted') { setInstallPrompt(null); setInstallDismissed(true); }
+  };
+
+  const dismissInstallBanner = () => {
+    setInstallDismissed(true);
+    try { window.localStorage.setItem('binome-install-dismissed','1'); } catch { /* Le bandeau reste masqué pendant cette session. */ }
+  };
+
+  useEffect(() => {
+    const updateConnection = () => setIsOnline(navigator.onLine);    window.addEventListener('online',updateConnection);
+    window.addEventListener('offline',updateConnection);
+    return () => { window.removeEventListener('online',updateConnection); window.removeEventListener('offline',updateConnection); };
+  },[]);
+
+  const refreshContent = async () => {    if (!supabase) return;
     const [sheetResult,quizResult] = await Promise.all([
       supabase.from('content_sheets').select('*').order('sort_order').order('title'),
       supabase.from('quiz_questions').select('*').order('sort_order')
@@ -387,8 +444,8 @@ function App() {
   const selectedQuiz = quizCategory ? (quizSetsState[quizCategory] ?? []) : [];
   const currentQuestion = selectedQuiz[quizIndex % Math.max(1,selectedQuiz.length)] ?? dailyQuestion;
 
-  if (intervention) return <div className="intervention-shell">
-    <header className="intervention-header"><button className="intervention-brand" onClick={()=>{setIntervention(false);setInterventionSection('menu');setInterventionSheet(null);}} aria-label="Retour à l’accueil"><img src={`${import.meta.env.BASE_URL}binome-icon.svg`} alt=""/><b>BINÔME</b></button><span>MODE INTERVENTION</span><button onClick={()=>{if(interventionSection==='menu'){setIntervention(false);setInterventionSheet(null);}else{setInterventionSection('menu');setInterventionSheet(null);setQuery('');}}}>{interventionSection==='menu'?'QUITTER':'ACCUEIL'}</button></header>
+  if (intervention) return <div className="intervention-shell" data-theme={theme}>
+    <header className="intervention-header"><button className="intervention-brand" onClick={()=>{setIntervention(false);setInterventionSection('menu');setInterventionSheet(null);}} aria-label="Retour à l’accueil"><img src={`${import.meta.env.BASE_URL}binome-icon.svg`} alt=""/><b>BINÔME</b></button><span>MODE INTERVENTION</span><div className="intervention-header-actions"><button className="theme-toggle" onClick={()=>setTheme(current=>current==='dark'?'light':'dark')} aria-label={theme==='dark'?'Activer le mode clair':'Activer le mode sombre'} title={theme==='dark'?'Mode clair':'Mode sombre'}>{theme==='dark'?<Sun size={17}/>:<Moon size={17}/>}</button><button onClick={()=>{if(interventionSection==='menu'){setIntervention(false);setInterventionSheet(null);}else{setInterventionSection('menu');setInterventionSheet(null);setQuery('');}}}>{interventionSection==='menu'?'QUITTER':'ACCUEIL'}</button></div></header>
     <main className="intervention-content">
       {interventionSection==='menu'&&<><div className="intervention-intro"><span>ACCÈS RAPIDE</span><h1>De quoi avez-vous besoin ?</h1></div>
         <button className="intervention-action" onClick={()=>setInterventionSection('fiches')}><BookOpen/><span><b>Fiches mémo</b><small>Consulter les repères</small></span><ChevronRight/></button>
@@ -406,21 +463,28 @@ function App() {
     </main>
   </div>;
 
-  return <div className="app-shell">
+  return <div className="app-shell" data-theme={theme}>
     <aside className={`sidebar ${menuOpen?'open':''}`}>
       <button type="button" className="brand" onClick={()=>go('Accueil')} aria-label="Retour à l’accueil"><img className="brand-logo" src={`${import.meta.env.BASE_URL}binome-icon.svg`} alt="Logo BINÔME"/><div><b>BINÔME</b><small>VOTRE ALLIÉ À CHAQUE INTERVENTION</small></div></button>
       <div className="side-label">ESPACE OPÉRATIONNEL</div>
       {nav.map(({label,icon:Icon})=><button key={label} className={`nav-item ${page===label?'active':''}`} onClick={()=>go(label)}><Icon size={18}/>{label}<ChevronRight size={15} className="nav-arrow"/></button>)}
       <button className="nav-item member-nav" onClick={()=>go('Membre')}><UserRound size={18}/>{user?'Mon compte':'Espace membre'}<ChevronRight size={15} className="nav-arrow"/></button>
       {(profile?.role==='admin'||profile?.role==='editeur')&&<button className={`nav-item ${page==='Édition'?'active':''}`} onClick={()=>go('Édition')}><Shield size={18}/>Espace édition<ChevronRight size={15} className="nav-arrow"/></button>}
-      <div className="sidebar-bottom"><div className="offline"><span className="online-dot"/> Base locale active</div><small>VERSION 0.7.0</small></div>
+      <div className="sidebar-bottom"><div className={`offline ${isOnline?'is-online':'is-offline'}`}><span className="online-dot"/> {isOnline?'Connexion disponible':'Hors ligne'}</div><small>VERSION {APP_VERSION}</small></div>
     </aside>
+    {menuOpen && <button className="sidebar-backdrop" onClick={()=>setMenuOpen(false)} aria-label="Fermer le menu" />}
     <main className="main">
-      <header className="topbar">
-        <button className="mobile-menu icon-btn" onClick={()=>setMenuOpen(!menuOpen)} aria-label="Ouvrir le menu"><Menu/></button>
+      <header className="topbar">        <button className="mobile-menu icon-btn" onClick={()=>setMenuOpen(!menuOpen)} aria-label="Ouvrir le menu"><Menu/></button>
         <button className="crumb" onClick={()=>go('Accueil')} aria-label="Retour à l’accueil"><img src={`${import.meta.env.BASE_URL}binome-icon.svg`} alt=""/> BINÔME <span>/</span> {page.toUpperCase()}</button>
-        <div className="top-actions"><span className="status"><i/> Mode préparation</span><button className="account-btn" onClick={()=>go('Membre')} aria-label="Espace membre">{user?<UserRound size={17}/>:<LogIn size={17}/>}</button></div>
+        <div className="top-actions"><span className={`status ${isOnline?'is-online':'is-offline'}`}><i/> {isOnline?'En ligne':'Hors ligne'}</span><button className="theme-toggle" onClick={()=>setTheme(current=>current==='dark'?'light':'dark')} aria-label={theme==='dark'?'Activer le mode clair':'Activer le mode sombre'} title={theme==='dark'?'Mode clair':'Mode sombre'}>{theme==='dark'?<Sun size={17}/>:<Moon size={17}/>}</button><button className="account-btn" onClick={()=>go('Membre')} aria-label="Espace membre">{user?<UserRound size={17}/>:<LogIn size={17}/>}</button></div>
       </header>
+      {isInstallableDevice && !installDismissed && <aside className="install-banner" role="region" aria-label="Installer BINÔME">
+        <div className="install-app-icon"><img src={`${import.meta.env.BASE_URL}binome-icon.svg`} alt=""/></div>
+        <div className="install-banner-copy"><b>Emportez BINÔME partout</b><span>Retrouvez vos outils directement depuis l’écran d’accueil.</span>
+          {showInstallHelp && <small>{isIosDevice ? 'Sur iPhone : appuyez sur Partager, puis « Sur l’écran d’accueil » et Ajouter.' : 'Dans le menu de votre navigateur, choisissez « Installer l’application » ou « Ajouter à l’écran d’accueil ». '}</small>}
+        </div>
+        <div className="install-banner-actions"><button className="install-cta" onClick={()=>void installApp()}>{installPrompt?'Installer':isIosDevice?'Comment faire':'Installer'}</button><button className="install-dismiss" onClick={dismissInstallBanner} aria-label="Fermer le conseil d’installation"><X size={17}/></button></div>
+      </aside>}
       {opened ? <section className="content detail-view">
         <button className="back-link" onClick={()=>setOpened(null)}>← Retour aux fiches</button>
         <div className="detail-head"><div><span className="eyebrow">{opened.category}</span><h1>{opened.title}</h1><p>{opened.summary}</p></div>{user&&<button className="save-btn" onClick={()=>void toggleFav(opened.id)}>{favorites.includes(opened.id)?<BookmarkCheck/>:<Bookmark/>}</button>}</div>
@@ -433,12 +497,12 @@ function App() {
         <div className="hero"><div className="hero-copy"><span className="eyebrow red">L’ESSENTIEL, À PORTÉE DE MAIN</span><h1>Votre binôme<br/><em>vous accompagne.</em></h1><p>Les bons repères, les outils utiles et l’entraînement au même endroit.</p><button className="primary-btn" onClick={()=>go('Fiches')}>Explorer les fiches <ArrowRight size={17}/></button></div><div className="hero-emblem"><div className="emblem-ring"><Shield size={82} strokeWidth={1.2}/><span>✚</span></div><small>PRÉPARER · AGIR · PROGRESSER</small></div><div className="hero-glow"/></div>
         <div className="section-title"><div><span className="eyebrow">ACCÈS RAPIDE</span><h2>Que recherchez-vous ?</h2></div></div>
         <div className="quick-grid">
-          <button className="quick-card" onClick={()=>go('Fiches')}><div className="quick-icon red-bg"><BookOpen/></div><b>Fiches mémo</b><span>Repères par spécialité</span><ArrowRight/></button>
+          <button className="quick-card" onClick={()=>go('Fiches')}><div className="quick-icon red-bg"><BookOpen/></div><b>Fiches mémo</b><span>Repères par domaine</span><ArrowRight/></button>
           <button className="quick-card" onClick={()=>go('Outils')}><div className="quick-icon"><Wrench/></div><b>Outils pratiques</b><span>Calculateurs & chronos</span><ArrowRight/></button>
           <button className="quick-card" onClick={()=>go('Quiz')}><div className="quick-icon"><Target/></div><b>Entraînement</b><span>Testez vos connaissances</span><ArrowRight/></button>
         </div>
         <div className="section-title"><div><span className="eyebrow">À DÉCOUVRIR</span><h2>Fiches récentes</h2></div><button className="text-link" onClick={()=>go('Fiches')}>Tout voir <ArrowRight size={15}/></button></div>
-        <div className="sheet-list">{sheets.filter(s=>s.kind==='Urgence'||(s.kind as string)==='Situation').slice(0,3).map(s=><SheetRow key={s.id} sheet={s} onOpen={setOpened} saved={favorites.includes(s.id)} onSave={toggleFav} canSave={!!user}/>)}</div>
+        <div className="sheet-list">{sheets.filter(s=>s.kind==='Urgence').slice(0,3).map(s=><SheetRow key={s.id} sheet={s} onOpen={setOpened} saved={favorites.includes(s.id)} onSave={toggleFav} canSave={!!user}/>)}</div>
       </section>}
       {(page==='Fiches'||page==='Favoris') && <section className="content">
         <div className="page-heading"><span className="eyebrow">BASE DE CONNAISSANCES</span><h1>{page==='Favoris'?'Vos favoris':'Fiches mémo'}</h1><p>Retrouvez rapidement les repères classés par domaine.</p></div>
