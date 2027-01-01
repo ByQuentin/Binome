@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import {
   Activity, ArrowRight, BookOpen, Bookmark, BookmarkCheck, Check, ChevronRight,
   ClipboardList, Clock3, Flame, Gauge, HeartPulse, Home, Info, LogIn, LogOut,
-  Menu, Search, Shield, Target, UserRound, Wrench, X, LockKeyhole, Mail, Save, Chrome
+  Menu, Search, Shield, Target, UserRound, Wrench, X, LockKeyhole, Save
 } from 'lucide-react';
 import { createClient, type SupabaseClient, type User } from '@supabase/supabase-js';
 
@@ -409,7 +409,7 @@ function App() {
           <label>Mot de passe<input type="password" required minLength={8} autoComplete={authMode==='login'?'current-password':'new-password'} value={password} onChange={e=>setPassword(e.target.value)} placeholder="8 caractères minimum"/></label>
           <button className="primary-btn wide" disabled={authBusy}>{authBusy?'Patientez…':authMode==='login'?'Se connecter':'Créer mon compte'}</button>
           <div className="auth-or"><span></span> OU <span></span></div>
-          <button type="button" className="google-btn" disabled={authBusy} onClick={()=>void signInWithGoogle()}><Mail size={17}/> Continuer avec Google</button>
+          <button type="button" className="google-btn" disabled={authBusy} onClick={()=>void signInWithGoogle()}><span className="google-mark">G</span> Continuer avec Google</button>
           <button type="button" className="text-link auth-switch" onClick={()=>{setAuthMode(authMode==='login'?'signup':'login');setAuthMessage('');}}>{authMode==='login'?'Pas encore de compte ? Créer un compte':'Déjà membre ? Se connecter'}</button>
           {authMessage&&<p className="auth-message">{authMessage}</p>}
         </form>}
