@@ -50,3 +50,5 @@ footer{border-top:1px solid #282b33;padding:17px 42px;display:flex;justify-conte
 .google-btn:hover{background:#292e38;border-color:#69717e}
 .google-btn:disabled{opacity:.5;cursor:not-allowed}
 @media(max-width:850px){.member-layout{grid-template-columns:1fr}}
+
+.google-mark{width:20px;height:20px;border-radius:50%;background:#fff;color:#4285f4;display:inline-grid;place-items:center;font:800 14px Arial,sans-serif}
