@@ -1,14 +1,14 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { BookOpen, ClipboardList, Users, Plus, Save, Trash2, Shield, Search, FileText, Tag, Eye, Pencil, Layers, CheckCircle2, Bold, Italic, Heading2, Heading3, List, ListOrdered, Quote } from 'lucide-react';
+import { BookOpen, ClipboardList, Users, Plus, Save, Trash2, Shield, Search, FileText, Tag, Eye, Pencil, Layers, CheckCircle2, Bold, Italic, Heading2, Heading3, List, ListOrdered, Quote, MinusCircle } from 'lucide-react';
 import SheetContent from './SheetContent';
 
-type AppRole = 'admin' | 'editeur' | 'vip' | 'pompier' | 'association' | 'civil';
+type AppRole = 'admin' | 'editeur' | 'vip' | 'pompier' | 'civil';
 type Sheet = { id:string; category:string; kind:'Révision'|'Formation'|'Urgence'|null; title:string; summary:string; body:string[]; tag:string; source:string|null; sort_order:number };
 type Question = { id:string; category:string; question:string; answers:string[]; correct_index:number; explanation:string; sort_order:number };
 type Member = { id:string; email:string|null; display_name:string|null; role:AppRole; organization_name:string|null; created_at:string };
 type Props = { supabase:SupabaseClient; isAdmin:boolean; currentUserId:string; onContentChanged:()=>Promise<void> };
-const roleLabels:Record<AppRole,string> = {admin:'Admin',editeur:'Éditeur',vip:'VIP',pompier:'Pompier',association:'Association',civil:'Civil'};
+const roleLabels:Record<AppRole,string> = {admin:'Admin',editeur:'Éditeur',vip:'VIP',pompier:'Pompier',civil:'Civil'};
 const sheetCategories = ['SUAP','INCENDIE','FEUX ESPACES NATURELS','SECOURS ROUTIER','INONDATION','ÉLECTRICITÉ','COMMANDEMENT'];
 const quizCategories = ['SUAP','INCENDIE','SECOURS ROUTIER','DIV','CHEF D’ÉQUIPE','CHEF D’AGRÈS'];
 const emptySheet = ():Sheet => ({id:'',category:'SUAP',kind:'Urgence',title:'',summary:'',body:[],tag:'',source:'',sort_order:0});
@@ -22,6 +22,9 @@ export default function EditorPanel({supabase,isAdmin,currentUserId,onContentCha
   const [sheetDraft,setSheetDraft] = useState<Sheet>(emptySheet());
   const [questionDraft,setQuestionDraft] = useState<Question>(emptyQuestion());
   const [memberDraft,setMemberDraft] = useState<Member|null>(null);
+  const [memberPoints,setMemberPoints] = useState<number|null>(null);
+  const [pointsToRemove,setPointsToRemove] = useState('');
+  const [pointsReason,setPointsReason] = useState('');
   const [selectedSheet,setSelectedSheet] = useState<string|null>(null);
   const [selectedQuestion,setSelectedQuestion] = useState<string|null>(null);
   const [selectedMember,setSelectedMember] = useState<string|null>(null);
@@ -98,9 +101,8 @@ export default function EditorPanel({supabase,isAdmin,currentUserId,onContentCha
   };
   const saveMember = async (event:FormEvent) => {
     event.preventDefault();if(!memberDraft)return;
-    if(memberDraft.role==='association'&&!memberDraft.organization_name?.trim()){setError('Le nom de l’association est obligatoire.');return;}
     setBusy(true);setError('');setMessage('');
-    const update:any={display_name:memberDraft.display_name?.trim()||null,organization_name:memberDraft.role==='association'?memberDraft.organization_name?.trim()||null:null};
+    const update:any={display_name:memberDraft.display_name?.trim()||null,organization_name:null};
     if(isAdmin) update.role=memberDraft.role;
     const {error:e}=await supabase.from('profiles').update(update).eq('id',memberDraft.id);
     setBusy(false);if(e){setError(e.message);return;}
@@ -122,7 +124,29 @@ export default function EditorPanel({supabase,isAdmin,currentUserId,onContentCha
     setMessage('');
   };
   const selectQuestion = (q:Question) => {setSelectedQuestion(q.id);setQuestionDraft({...q,answers:[...q.answers]});setError('');setMessage('');};
-  const selectMember = (m:Member) => {setSelectedMember(m.id);setMemberDraft({...m});setError('');setMessage('');};
+  const selectMember = async (m:Member) => {
+    setSelectedMember(m.id);setMemberDraft({...m});setError('');setMessage('');
+    setMemberPoints(null);setPointsToRemove('');setPointsReason('');
+    if(isAdmin && m.role!=='admin') {
+      const {data,error:e}=await supabase.rpc('get_quiz_points',{p_user_id:m.id});
+      if(e) setError('Impossible de charger les points : '+e.message);
+      else setMemberPoints(Number(data??0));
+    }
+  };
+  const removeMemberPoints = async () => {
+    if(!memberDraft || !isAdmin || memberDraft.role==='admin') return;
+    const amount=Number(pointsToRemove);
+    if(!Number.isInteger(amount)||amount<=0){setError('Indiquez un nombre de points entier à retirer.');return;}
+    if(!pointsReason.trim()){setError('Indiquez le motif du retrait.');return;}
+    if(memberPoints!==null && amount>memberPoints){setError('Le retrait ne peut pas dépasser le solde actuel.');return;}
+    if(!window.confirm('Retirer '+amount+' point(s) à '+(memberDraft.display_name||memberDraft.email||'ce membre')+' ?')) return;
+    setBusy(true);setError('');setMessage('');
+    const {data,error:e}=await supabase.rpc('admin_remove_quiz_points',{p_user_id:memberDraft.id,p_points:amount,p_reason:pointsReason.trim()});
+    setBusy(false);
+    if(e){setError(e.message);return;}
+    setMemberPoints(Number(data??0));setPointsToRemove('');setPointsReason('');
+    setMessage(amount+' point(s) retiré(s). Nouveau solde : '+Number(data??0)+' point(s).');
+  };
 
   const sheetGroups = sheets.filter(s=>s.kind!=='Révision').reduce((groups,s)=>{
     const key=s.category+'::'+s.title;
@@ -186,7 +210,15 @@ export default function EditorPanel({supabase,isAdmin,currentUserId,onContentCha
     </div>}
     {tab==='Membres'&&<div className="editor-layout members-editor">
       <div className="editor-list-panel"><div className="editor-panel-head"><b>Comptes membres</b><span>{members.length} compte(s)</span></div><input className="editor-search" value={search} onChange={e=>setSearch(e.target.value)} placeholder="Nom ou e-mail…"/><div className="editor-items">{members.filter(m=>(m.email+' '+m.display_name+' '+m.role).toLowerCase().includes(search.toLowerCase())).map(m=><button key={m.id} className={selectedMember===m.id?'selected':''} onClick={()=>selectMember(m)}><span><b>{m.display_name||'Sans nom'}</b><small>{m.email||m.id}</small></span><em>{roleLabels[m.role]}</em></button>)}</div></div>
-      <form className="editor-form" onSubmit={saveMember}>{memberDraft?<><div className="editor-form-head"><div><span className="eyebrow">COMPTE MEMBRE</span><h2>Modifier le membre</h2></div><Shield size={22}/></div><label>Adresse e-mail<input value={memberDraft.email??''} readOnly/></label><label>Nom affiché<input value={memberDraft.display_name??''} maxLength={80} onChange={e=>setMemberDraft({...memberDraft,display_name:e.target.value})}/></label><label>Statut {isAdmin?<select value={memberDraft.role} onChange={e=>setMemberDraft({...memberDraft,role:e.target.value as AppRole})}><option value="civil">Civil</option><option value="pompier">Pompier</option><option value="association">Association</option><option value="vip">VIP</option><option value="editeur">Éditeur</option><option value="admin">Admin</option></select>:<input value={roleLabels[memberDraft.role]} readOnly/>}</label>{memberDraft.role==='association'&&<label>Nom de l’association<input required value={memberDraft.organization_name??''} onChange={e=>setMemberDraft({...memberDraft,organization_name:e.target.value})}/></label>}<p className="editor-permission-note">{isAdmin?'Vous pouvez modifier le statut de ce membre.':'Vous pouvez modifier ses informations, mais seul un administrateur peut changer son statut.'}</p><button className="primary-btn wide" disabled={busy}><Save size={16}/> {busy?'Enregistrement…':'Enregistrer le membre'}</button></>:<div className="editor-empty"><Users size={28}/><b>Sélectionnez un membre</b><span>Choisissez un compte dans la liste pour modifier ses informations.</span></div>}</form>
+      <form className="editor-form" onSubmit={saveMember}>{memberDraft?<><div className="editor-form-head"><div><span className="eyebrow">COMPTE MEMBRE</span><h2>Modifier le membre</h2></div><Shield size={22}/></div><label>Adresse e-mail<input value={memberDraft.email??''} readOnly/></label><label>Nom affiché<input value={memberDraft.display_name??''} maxLength={80} onChange={e=>setMemberDraft({...memberDraft,display_name:e.target.value})}/></label><label>Statut {isAdmin?<select value={memberDraft.role} onChange={e=>setMemberDraft({...memberDraft,role:e.target.value as AppRole})}><option value="civil">Civil</option><option value="pompier">Pompier</option><option value="vip">VIP</option><option value="editeur">Éditeur</option><option value="admin">Admin</option></select>:<input value={roleLabels[memberDraft.role]} readOnly/>}</label><p className="editor-permission-note">{isAdmin?'Vous pouvez modifier le statut de ce membre.':'Vous pouvez modifier ses informations, mais seul un administrateur peut changer son statut.'}</p><button className="primary-btn wide" disabled={busy}><Save size={16}/> {busy?'Enregistrement…':'Enregistrer le membre'}</button>
+        {isAdmin&&memberDraft.role!=='admin'&&<div className="member-points-adjustment">
+          <div className="editor-section-title"><span>PTS</span><div><b>Gestion des points du quiz</b><small>Solde actuel du membre</small></div></div>
+          <div className="member-points-balance">{memberPoints===null?'Chargement…':<><strong>{memberPoints}</strong><span>points</span></>}</div>
+          <label>Nombre de points à retirer<input type="number" min="1" max={memberPoints??undefined} step="1" value={pointsToRemove} onChange={e=>setPointsToRemove(e.target.value)} placeholder="Ex. : 5"/></label>
+          <label>Motif du retrait<textarea rows={2} maxLength={250} value={pointsReason} onChange={e=>setPointsReason(e.target.value)} placeholder="Expliquez brièvement la raison…"/></label>
+          <button type="button" className="member-points-remove" disabled={busy||memberPoints===null||memberPoints<=0||!pointsToRemove||!pointsReason.trim()} onClick={()=>void removeMemberPoints()}><MinusCircle size={16}/>{busy?'Traitement…':'Retirer les points'}</button>
+          <small className="editor-permission-note">Chaque retrait est enregistré et ne peut pas faire passer le solde sous zéro.</small>
+        </div>}</>:<div className="editor-empty"><Users size={28}/><b>Sélectionnez un membre</b><span>Choisissez un compte dans la liste pour modifier ses informations.</span></div>}</form>
     </div>}
   </section>;
 }
