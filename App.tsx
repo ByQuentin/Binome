@@ -8,9 +8,10 @@ import {
 import { createClient, type SupabaseClient, type User } from '@supabase/supabase-js';
 import EditorPanel from './EditorPanel';
 import SheetContent from './SheetContent';
+import LegalPages, { type LegalPageKey } from './LegalPages';
 import { extendedSheets } from './library';
 
-type Page = 'Accueil' | 'Fiches' | 'Outils' | 'Quiz' | 'Favoris' | 'Membre' | 'Édition';
+type Page = 'Accueil' | 'Fiches' | 'Outils' | 'Quiz' | 'Favoris' | 'Membre' | 'Édition' | LegalPageKey;
 type Sheet = { id: string; category: string; title: string; summary: string; body: string[]; tag: string; kind?: 'Révision' | 'Formation' | 'Urgence' | null; source?: string | null };
 type QuizQuestion = { id: string; q: string; answers: string[]; correct: number; explain: string };
 type DailyAnswer = { selected_index: number; points: number; question_date: string };
@@ -121,7 +122,7 @@ const nav: {label:Page; icon:any}[] = [
 const nominalLoss: Record<string, {flow:number; loss:number}> = {
   '45': {flow:250,loss:1.5}, '70': {flow:500,loss:0.55}, '110': {flow:1000,loss:0.28}
 };
-const APP_VERSION = '0.18.0';
+const APP_VERSION = '0.19.0';
 const supabaseUrl = (import.meta.env.VITE_SUPABASE_URL as string | undefined) || 'https://jmljypcvhxhidmcuecik.supabase.co';
 const supabaseAnonKey = (import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined) || 'sb_publishable_zFNLejwB5eGod9lREqaXlg_uhce60Q_';
 const supabase: SupabaseClient = createClient(supabaseUrl, supabaseAnonKey);
@@ -138,6 +139,8 @@ function readAppRoute(pathname:string):RouteState {
   if(root==='fiches') return {...base,page:'Fiches',sheetSlug:parts.length>1?parts.slice(1).join('/'):null};
   if(root==='outils') return {...base,page:'Outils'}; if(root==='quiz') return {...base,page:'Quiz',quizSlug:parts[1]??null};
   if(root==='favoris') return {...base,page:'Favoris'}; if(root==='membre') return {...base,page:'Membre'}; if(root==='edition') return {...base,page:'Édition'};
+  const legalRoutes:Record<string,LegalPageKey> = {'mentions-legales':'Mentions légales','conditions-utilisation':'Conditions d’utilisation','confidentialite':'Confidentialité','cookies':'Cookies','avertissement-operationnel':'Avertissement opérationnel','donnees-personnelles':'Données personnelles'};
+  if(legalRoutes[root]) return {...base,page:legalRoutes[root]};
   return {...base,page:'Accueil'};
 }
 function appPathFor(page:Page,opened:Sheet|null,intervention:boolean,section:RouteState['section'],interventionSheet:Sheet|null,quizCategory:string|null) {
@@ -145,7 +148,7 @@ function appPathFor(page:Page,opened:Sheet|null,intervention:boolean,section:Rou
   if(intervention) { const sections:Record<RouteState['section'],string> = {menu:'','fiches-suap':'suap','fiches-autre':'divers',commandement:'commandement',tools:'outils'}; path='/intervention'+(sections[section]?'/'+sections[section]:'')+(interventionSheet?'/'+sheetRouteSlug(interventionSheet):''); }
   else if(opened) path='/fiches/'+sheetRouteSlug(opened);
   else if(page==='Quiz'&&quizCategory) path='/quiz/'+routeSlug(quizCategory);
-  else path=({'Accueil':'/','Fiches':'/fiches','Outils':'/outils','Quiz':'/quiz','Favoris':'/favoris','Membre':'/membre','Édition':'/edition'} as Record<Page,string>)[page];
+  else path=({'Accueil':'/','Fiches':'/fiches','Outils':'/outils','Quiz':'/quiz','Favoris':'/favoris','Membre':'/membre','Édition':'/edition','Mentions légales':'/mentions-legales','Conditions d’utilisation':'/conditions-utilisation','Confidentialité':'/confidentialite','Cookies':'/cookies','Avertissement opérationnel':'/avertissement-operationnel','Données personnelles':'/donnees-personnelles'} as Record<Page,string>)[page];
   return `${routeBase}${path}` || '/';
 }
 const initialRoute = readAppRoute(window.location.pathname);
@@ -214,6 +217,7 @@ function App() {
   const [password,setPassword] = useState('');
   const [authMessage,setAuthMessage] = useState('');
   const [authBusy,setAuthBusy] = useState(false);
+  const [legalAccepted,setLegalAccepted] = useState(false);
   const [intervention,setIntervention] = useState(initialRoute.intervention);
   const [interventionSection,setInterventionSection] = useState<RouteState['section']>(initialRoute.section);
   const [interventionSheet,setInterventionSheet] = useState<Sheet|null>(null);
@@ -337,6 +341,17 @@ function App() {
     });
     return () => { alive = false; subscription.unsubscribe(); };
   }, []);
+  useEffect(() => {
+    if (!user) return;
+    try {
+      const acceptedAt=sessionStorage.getItem('binome-legal-accepted-at');
+      if (acceptedAt) {
+        sessionStorage.removeItem('binome-legal-accepted-at');
+        void supabase.auth.updateUser({data:{legal_terms_version:'1.0',legal_accepted_at:acceptedAt}});
+      }
+    } catch { /* L’authentification ne dépend pas du stockage de session. */ }
+  },[user]);
+
   useEffect(() => {
     let active = true;
     let checking = false;
@@ -499,12 +514,13 @@ function App() {
   const submitAuth = async (event:FormEvent) => {
     event.preventDefault();
     if (!supabase || authBusy) return;
+    if (authMode==='signup' && !legalAccepted) { setAuthMessage('Veuillez accepter les conditions d’utilisation et la politique de confidentialité.'); return; }
     setAuthBusy(true);
     setAuthMessage('');
     let timeoutId: number | undefined;
     try {
       const request = authMode==='signup'
-        ? supabase.auth.signUp({email:email.trim(),password,options:{emailRedirectTo:window.location.origin + window.location.pathname,data:{display_name:displayName.trim()}}})
+        ? supabase.auth.signUp({email:email.trim(),password,options:{emailRedirectTo:window.location.origin + window.location.pathname,data:{display_name:displayName.trim(),legal_terms_version:'1.0',legal_accepted_at:new Date().toISOString()}}})
         : supabase.auth.signInWithPassword({email:email.trim(),password});
       const timeout = new Promise<never>((_,reject) => {
         timeoutId = window.setTimeout(() => reject(new Error('La connexion prend trop de temps. Vérifiez votre connexion Internet puis réessayez.')), 15000);
@@ -525,6 +541,8 @@ function App() {
   };
   const signInWithGoogle = async () => {
     if (!supabase || authBusy) return;
+    if (authMode==='signup' && !legalAccepted) { setAuthMessage('Veuillez accepter les conditions d’utilisation et la politique de confidentialité.'); return; }
+    try { sessionStorage.removeItem('binome-legal-accepted-at'); if (authMode==='signup') sessionStorage.setItem('binome-legal-accepted-at',new Date().toISOString()); } catch { /* La connexion reste possible. */ }
     setAuthBusy(true);
     setAuthMessage('');
     try {
@@ -714,6 +732,7 @@ function App() {
         <div className="detail-card"><div className="card-kicker"><ClipboardList size={16}/> {opened.kind==='Urgence'?'CONDUITE À TENIR':opened.kind==='Formation'?'COMPRENDRE & APPROFONDIR':'POINTS CLÉS'}</div><SheetContent body={opened.body}/>{opened.source&&<p className="suap-source">Référence : {opened.source}</p>}</div>
         <div className="notice"><Info size={18}/><p><b>Information de formation.</b> Cette fiche est un aide-mémoire général. Elle ne remplace ni les référentiels, ni les protocoles, ni les ordres opérationnels de votre SDIS. Faites valider les contenus avant tout usage opérationnel.</p></div>
       </section> : <>
+      {['Mentions légales','Conditions d’utilisation','Confidentialité','Cookies','Avertissement opérationnel','Données personnelles'].includes(page) && <LegalPages page={page as LegalPageKey} onNavigate={go}/>}
       {page==='Édition' && profile && (profile.role==='admin'||profile.role==='editeur') && <EditorPanel supabase={supabase} isAdmin={profile.role==='admin'} currentUserId={user?.id??''} onContentChanged={refreshContent}/>}
       {page==='Accueil' && <section className="content home-content">
         <div className="home-heading">
@@ -841,6 +860,7 @@ function App() {
         </div> : <form className="member-card auth-form" onSubmit={submitAuth}>
           <div className="member-icon"><UserRound/></div><h2>{authMode==='login'?'Connexion':'Créer un compte'}</h2><p>Accès gratuit à vos quiz et favoris.</p>
           {authMode==='signup'&&<label>Nom affiché<input type="text" required maxLength={80} autoComplete="name" value={displayName} onChange={e=>setDisplayName(e.target.value)} placeholder="Votre nom ou indicatif"/></label>}
+          {authMode==='signup'&&<div className="legal-acceptance"><input id="legal-acceptance" aria-label="Accepter les conditions d’utilisation et la politique de confidentialité" type="checkbox" checked={legalAccepted} onChange={e=>setLegalAccepted(e.target.checked)}/><span>J’accepte les <button type="button" className="inline-legal-link" onClick={()=>go('Conditions d’utilisation')}>conditions d’utilisation</button> et reconnais avoir lu la <button type="button" className="inline-legal-link" onClick={()=>go('Confidentialité')}>politique de confidentialité</button>.</span></div>}
           <label>Adresse e-mail<input type="email" required autoComplete="email" value={email} onChange={e=>setEmail(e.target.value)} placeholder="vous@exemple.fr"/></label>
           <label>Mot de passe<input type="password" required minLength={8} autoComplete={authMode==='login'?'current-password':'new-password'} value={password} onChange={e=>setPassword(e.target.value)} placeholder="8 caractères minimum"/></label>
           <button className="primary-btn wide" disabled={authBusy}>{authBusy?'Patientez…':authMode==='login'?'Se connecter':'Créer mon compte'}</button>
@@ -852,7 +872,7 @@ function App() {
         {authMessage&&!supabase&&<p className="auth-message">{authMessage}</p>}
       </section>}
       </>}
-      <footer><span>© 2027 BINÔME</span><span>Une base de travail indépendante — non affiliée à un SDIS.</span></footer>
+      <footer className="app-footer"><span>© 2027 BINÔME · Projet indépendant, non affilié à un SDIS.</span><nav aria-label="Informations juridiques"><button onClick={()=>go('Mentions légales')}>Mentions légales</button><button onClick={()=>go('Conditions d’utilisation')}>Conditions d’utilisation</button><button onClick={()=>go('Confidentialité')}>Confidentialité</button><button onClick={()=>go('Cookies')}>Cookies</button><button onClick={()=>go('Avertissement opérationnel')}>Avertissement opérationnel</button><button onClick={()=>go('Données personnelles')}>Données personnelles</button></nav></footer>
     </main>
   </div>;
 }
