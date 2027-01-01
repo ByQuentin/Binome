@@ -346,6 +346,14 @@ function App() {
     `${s.title} ${s.summary} ${s.category}`.toLowerCase().includes(query.toLowerCase())
   ).sort((a,b)=>a.title.localeCompare(b.title,'fr')),[sheets,category,query,page,favorites,sheetMode]);
 
+  const switchOpenedMode = (mode:'Formation'|'Urgence') => {
+    if (!opened || opened.kind===mode) return;
+    const counterpart = sheets.find(sheet => sheet.category===opened.category && sheet.title===opened.title && sheet.kind===mode);
+    if (!counterpart) return;
+    setOpened(counterpart);
+    setSheetMode(mode);
+  };
+
   const go = (p:Page) => {
     if ((p==='Quiz' || p==='Favoris') && !user) { setPage('Membre'); setAuthMessage('Connectez-vous pour accéder aux quiz et à vos favoris.'); }
     else setPage(p);
@@ -575,6 +583,7 @@ function App() {
       {opened ? <section className="content detail-view">
         <button className="back-link" onClick={()=>setOpened(null)}>← Retour aux fiches</button>
         <div className="detail-head"><div><span className="eyebrow">{opened.category}</span><h1>{opened.title}</h1><p>{opened.summary}</p></div>{user&&<button className="save-btn" onClick={()=>void toggleFav(opened.id)}>{favorites.includes(opened.id)?<BookmarkCheck/>:<Bookmark/>}</button>}</div>
+        {(opened.kind==='Formation'||opened.kind==='Urgence')&&sheets.some(sheet=>sheet.category===opened.category&&sheet.title===opened.title&&sheet.kind===(opened.kind==='Formation'?'Urgence':'Formation'))&&<div className="detail-mode-switch" role="group" aria-label="Changer le mode de lecture"><button type="button" className={opened.kind==='Formation'?'selected formation':''} aria-pressed={opened.kind==='Formation'} onClick={()=>switchOpenedMode('Formation')}>Formation</button><button type="button" className={opened.kind==='Urgence'?'selected situation':''} aria-pressed={opened.kind==='Urgence'} onClick={()=>switchOpenedMode('Urgence')}>Urgence</button></div>}
         <div className="detail-card"><div className="card-kicker"><ClipboardList size={16}/> {opened.kind==='Urgence'?'CONDUITE À TENIR':opened.kind==='Formation'?'COMPRENDRE & APPROFONDIR':'POINTS CLÉS'}</div><SheetContent body={opened.body}/>{opened.source&&<p className="suap-source">Référence : {opened.source}</p>}</div>
         <div className="notice"><Info size={18}/><p><b>Information de formation.</b> Cette fiche est un aide-mémoire général. Elle ne remplace ni les référentiels, ni les protocoles, ni les ordres opérationnels de votre SDIS. Faites valider les contenus avant tout usage opérationnel.</p></div>
       </section> : <>
