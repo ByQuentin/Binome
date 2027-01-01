@@ -1,4 +1,4 @@
-import { ArrowLeft, ExternalLink, ShieldCheck } from 'lucide-react';
+import { ArrowLeft, ShieldCheck } from 'lucide-react';
 
 export type LegalPageKey = 'Mentions légales' | 'Conditions d’utilisation' | 'Confidentialité' | 'Cookies' | 'Avertissement opérationnel' | 'Données personnelles';
 
@@ -97,7 +97,7 @@ const pages: Record<LegalPageKey, { eyebrow: string; intro: string; sections: { 
       { title: 'Vos droits', body: [
         'Vous pouvez demander l’accès à vos données, leur rectification, leur effacement, la limitation du traitement ou, lorsque les conditions sont réunies, leur portabilité et vous opposer à certains traitements.',
         'Pour exercer vos droits, écrivez à contact@byquentin.fr depuis l’adresse associée au compte en précisant la demande. Une vérification raisonnable de votre identité pourra être demandée. Une réponse est apportée dans les délais prévus par le RGPD.',
-        'Vous pouvez également introduire une réclamation auprès de la CNIL : www.cnil.fr.'
+        'Vous pouvez également introduire une réclamation auprès de la CNIL : https://www.cnil.fr.'
       ]},
       { title: 'Sécurité et mise à jour', body: [
         'Des mesures techniques et organisationnelles adaptées sont mises en œuvre, notamment le recours à des prestataires spécialisés et à des connexions chiffrées. Aucun service en ligne ne peut toutefois garantir une sécurité absolue.',
