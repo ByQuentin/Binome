@@ -762,3 +762,183 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 [data-theme="light"] .quiz-content .category-card:hover{background:#f3ecdf}
 [data-theme="light"] .member-content .member-icon{background:#f2e3dc;color:#b83240}
 [data-theme="light"] .member-content .settings-form input,[data-theme="light"] .member-content .settings-form select,[data-theme="light"] .member-content .auth-form input{background:#f3eee4;border-color:#ddd4c5;color:#302c26}
+
+
+/* =======================================================================
+   BINÔME — REFONTE VISUELLE v2
+   Identité « service public / intervention », pensée mobile d'abord.
+   Objectif : sobre, lisible, institutionnel — pas de glassmorphism,
+   pas de halos dégradés, pas de formes décoratives flottantes.
+   Palette inspirée des codes sapeurs-pompiers (rouge incendie, anthracite,
+   jaune haute visibilité en accent d'alerte uniquement).
+   ======================================================================= */
+
+:root{
+  --accent:#d0262f;        /* rouge "intervention", plus sourd qu'un rouge néon */
+  --accent-hover:#b31f27;
+  --accent-ink:#ffd9da;
+  --safety:#f0a400;        /* jaune haute visibilité — réservé aux alertes/urgence */
+  --bg:#14171c;
+  --surface:#1b1f26;
+  --surface-raised:#20242c;
+  --surface-soft:#262b34;
+  --line:#343a44;
+  --line-strong:#454c58;
+  --muted:#9aa1ab;
+  --text:#eef0f3;
+  --radius-s:6px;
+  --radius-m:8px;
+  --radius-l:10px;
+  --font:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;
+}
+
+html,body,[data-theme]{background:var(--bg)!important;color:var(--text)}
+*{border-radius:0}
+.app-shell,.intervention-shell{background:var(--bg)}
+
+/* Typo générale : moins "arrondi-marketing", plus institutionnelle */
+h1,h2,h3,.brand b,.hero h1,.page-heading h1,.detail-head h1{
+  font-family:var(--font)!important;letter-spacing:-.3px!important;font-weight:800!important;
+}
+.eyebrow,.side-label,.crumb,.card-kicker,.quiz-top,.result-count,.editor-items em,
+.sheet-info span,.category-number,.intervention-intro span,.intervention-header>span{
+  letter-spacing:1.1px!important;font-weight:800!important;
+}
+
+/* Supprime tout effet "halo IA" restant */
+.hero-glow,.emblem-ring,.hero-emblem{display:none!important}
+.topbar{backdrop-filter:none!important;background:var(--surface)!important;border-bottom:1px solid var(--line)!important}
+
+/* Structure : coins nets, bordures franches plutôt que des ombres floues */
+.sidebar{background:var(--surface);border-right:1px solid var(--line);border-radius:0!important}
+.nav-item{border-radius:var(--radius-s)!important;border-left:3px solid transparent}
+.nav-item.active{background:var(--surface-soft)!important;border-left-color:var(--accent)}
+.nav-item.active svg:first-child{color:var(--accent)!important}
+.member-nav{border-top:1px solid var(--line)}
+.sidebar-bottom{border-top:1px solid var(--line)}
+.online-dot,.status i{background:#3f9e6d!important;border-radius:50%!important}
+.status.is-offline i,.offline.is-offline .online-dot{background:var(--safety)!important}
+
+/* Héros : bandeau institutionnel plat, plus de dégradé diagonal */
+.hero{
+  background:var(--surface)!important;
+  border:1px solid var(--line)!important;
+  border-left:4px solid var(--accent)!important;
+  border-radius:var(--radius-m)!important;
+  min-height:auto!important;padding:28px 26px!important;
+}
+.hero h1{font-size:clamp(26px,4.5vw,36px)!important;letter-spacing:-1px!important}
+.red{color:var(--accent)!important}
+.primary-btn{
+  background:var(--accent)!important;border-radius:var(--radius-s)!important;
+  box-shadow:none!important;text-transform:uppercase;letter-spacing:.6px;
+  min-height:48px;
+}
+.primary-btn:hover{background:var(--accent-hover)!important}
+
+.intervention-banner{
+  background:var(--surface-soft)!important;border:1px solid var(--accent)!important;
+  border-radius:var(--radius-m)!important;
+}
+.intervention-banner button{background:var(--accent)!important;border-radius:var(--radius-s)!important}
+
+/* Cartes : bords nets, pas de glow au survol, juste un liseré rouge */
+.quick-card,.tool-card,.sheet-row,.detail-card,.daily-card,.quiz-card,.member-card,
+.category-card,.intervention-tool-card,.editor-list-panel,.editor-form{
+  background:var(--surface)!important;border:1px solid var(--line)!important;
+  border-radius:var(--radius-m)!important;
+}
+.quick-card:hover,.tool-card:hover,.category-card:hover{
+  border-color:var(--accent)!important;background:var(--surface)!important;
+}
+.quick-icon,.sheet-icon{background:var(--surface-soft)!important;border-radius:var(--radius-s)!important}
+.quick-icon.red-bg{background:rgba(208,38,47,.16)!important;color:var(--accent)!important}
+
+.chips button{background:var(--surface)!important;border-radius:20px!important;border-color:var(--line)!important}
+.chips button.selected{background:var(--accent)!important;border-color:var(--accent)!important;color:#fff!important}
+
+.search-wrap,.intervention-search{background:var(--surface)!important;border-radius:var(--radius-s)!important;border-color:var(--line)!important}
+
+.answer{background:var(--surface-soft)!important;border-radius:var(--radius-s)!important}
+.answer.correct{border-color:#3f9e6d!important;background:rgba(63,158,109,.12)!important}
+.answer.chosen{border-color:var(--accent)!important}
+.explanation{border-radius:var(--radius-s)!important}
+
+.pulse-tap,.intervention-tap{background:var(--accent)!important;border-radius:var(--radius-s)!important}
+.pulse-tap:hover{background:var(--accent-hover)!important}
+.pulse-finish,.intervention-finish{background:var(--surface-soft)!important;border-color:var(--accent)!important;border-radius:var(--radius-s)!important}
+
+.time-inputs input,.loss-inputs input,.loss-inputs select,.auth-form input,.auth-form select,
+.settings-form input,.settings-form select,.ari-inputs input,.intervention-tool-fields input,
+.intervention-tool-fields select,.editor-form input,.editor-form select,.editor-form textarea{
+  background:var(--bg)!important;border-radius:var(--radius-s)!important;border-color:var(--line)!important;
+}
+.time-inputs input:focus,.loss-inputs input:focus,.auth-form input:focus,.settings-form input:focus{
+  border-color:var(--accent)!important;
+}
+
+.loss-results,.ari-results>div{border-radius:var(--radius-s)!important}
+.loss-results .loss-total,.ari-results .ari-total{background:rgba(208,38,47,.12)!important;border-color:var(--accent)!important}
+.loss-total strong,.ari-results .ari-total strong{color:var(--accent)!important}
+
+.daily-points{background:rgba(208,38,47,.12)!important;border-color:var(--accent)!important;border-radius:var(--radius-m)!important}
+.daily-points strong{color:var(--accent)!important}
+
+.notice{background:var(--surface-soft)!important;border-radius:var(--radius-s)!important;border-color:var(--line)!important}
+.notice svg{color:var(--safety)!important}
+
+.member-icon{background:rgba(208,38,47,.16)!important;color:var(--accent)!important;border-radius:var(--radius-m)!important}
+.profile-role{background:var(--surface-soft)!important;color:var(--accent)!important;border-color:var(--accent)!important;border-radius:var(--radius-s)!important}
+.privileged-role{background:var(--surface-soft)!important;border-color:var(--safety)!important;color:var(--text)!important;border-radius:var(--radius-s)!important}
+.setup-status{background:var(--surface-soft)!important;border-color:var(--safety)!important;color:var(--safety)!important}
+
+.google-btn{background:var(--surface)!important;border-radius:var(--radius-s)!important}
+.update-notice{background:var(--surface-soft)!important;border-color:var(--accent)!important;border-radius:var(--radius-s)!important}
+.update-notice button{background:var(--accent)!important;border-radius:var(--radius-s)!important}
+
+.suap-mode-switch button{background:var(--surface)!important;border-radius:var(--radius-s)!important}
+.suap-mode-switch button.selected.situation{background:rgba(208,38,47,.14)!important;border-color:var(--accent)!important}
+.suap-mode-switch button.selected.revision{background:var(--surface-soft)!important;border-color:var(--line-strong)!important}
+.suap-mode-switch button.selected.formation{background:var(--surface-soft)!important;border-color:#4a7db8!important}
+
+.editor-tabs button{background:var(--surface)!important;border-radius:var(--radius-s)!important}
+.editor-tabs button.active{background:rgba(208,38,47,.14)!important;border-color:var(--accent)!important}
+.editor-add,.editor-delete{background:var(--surface-soft)!important;border-radius:var(--radius-s)!important}
+.editor-items>button{background:var(--surface-soft)!important;border-radius:var(--radius-s)!important}
+.editor-items>button.selected{background:rgba(208,38,47,.14)!important;border-color:var(--accent)!important}
+.editor-alert.error{background:rgba(208,38,47,.14)!important}
+.editor-alert.success{background:rgba(63,158,109,.14)!important}
+
+.theme-toggle{background:var(--surface-soft)!important;border-radius:var(--radius-s)!important}
+.intervention-header>button:not(.theme-toggle){background:var(--surface-soft)!important;border-color:var(--accent)!important;border-radius:var(--radius-s)!important}
+.intervention-action{background:var(--surface)!important;border-radius:var(--radius-m)!important}
+.intervention-action>svg:first-child{color:var(--accent)!important}
+.intervention-sheet-list button{background:var(--surface)!important;border-radius:var(--radius-s)!important}
+.intervention-sheet-list small{color:var(--accent)!important}
+
+/* Mode clair : même logique, fond blanc cassé, pas de gris lavande "IA" */
+[data-theme="light"],[data-theme="light"] body{background:#f4f5f3!important;color:#1b1f26!important}
+[data-theme="light"] .sidebar,[data-theme="light"] .topbar{background:#fff!important;border-color:#dcdfe3!important;box-shadow:none!important}
+[data-theme="light"] .quick-card,[data-theme="light"] .tool-card,[data-theme="light"] .sheet-row,
+[data-theme="light"] .detail-card,[data-theme="light"] .daily-card,[data-theme="light"] .quiz-card,
+[data-theme="light"] .member-card,[data-theme="light"] .category-card,[data-theme="light"] .hero{
+  background:#fff!important;border-color:#dcdfe3!important;
+}
+
+/* ---- Mobile d'abord : l'app est surtout utilisée sur téléphone ---- */
+@media(max-width:650px){
+  .content{padding:18px 14px 90px}
+  .hero{padding:20px 18px!important}
+  .hero h1{font-size:26px!important}
+  .primary-btn{width:100%;justify-content:center;min-height:52px;font-size:13px}
+  .quick-grid{gap:10px}
+  .quick-card{min-height:86px;padding:14px 16px 14px 70px}
+  .tool-grid{gap:10px}
+  .section-title{align-items:center}
+  .page-heading h1{font-size:24px!important}
+  footer{padding:16px}
+  /* zone tactile plus large, cohérent gants d'intervention */
+  .nav-item,.sheet-main,.answer,.editor-items>button{min-height:50px}
+  .sidebar{padding-bottom:calc(16px + env(safe-area-inset-bottom))}
+  .topbar{padding-top:env(safe-area-inset-top)}
+}
