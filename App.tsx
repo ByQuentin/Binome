@@ -120,7 +120,6 @@ function App() {
   const [elevation,setElevation] = useState('0');
   const [ariBottleVolume,setAriBottleVolume] = useState('6');
   const [ariPressure,setAriPressure] = useState('300');
-  const [ariReserve,setAriReserve] = useState('50');
   const [ariConsumption,setAriConsumption] = useState('65');
 
   const refreshContent = async () => {
@@ -318,7 +317,6 @@ function App() {
   const totalAdditional = frictionLoss+elevationCorrection;
   const ariVolume = Math.max(0,Number(ariBottleVolume)||0);
   const ariStart = Math.max(0,Number(ariPressure)||0);
-  const ariReservePressure = Math.max(0,Number(ariReserve)||0);
   const ariFlow = Math.max(0,Number(ariConsumption)||0);
   const ariUsableAir = ariVolume*ariStart;
   const ariDuration = ariFlow>0 ? ariUsableAir/ariFlow : 0;
