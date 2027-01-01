@@ -226,7 +226,7 @@ function App() {
   const dailyPoints = dailyAnswer?.points ?? 0;
   const filtered = useMemo(() => sheets.filter(s =>
     (category==='TOUT' || s.category===category) &&
-    (page!=='Fiches' || category!=='SUAP' || s.kind===suapMode) &&
+    (page!=='Fiches' || s.category!=='SUAP' || s.kind===suapMode) &&
     (page!=='Favoris' || favorites.includes(s.id)) &&
     `${s.title} ${s.summary} ${s.category}`.toLowerCase().includes(query.toLowerCase())
   ),[category,query,page,favorites,suapMode]);
