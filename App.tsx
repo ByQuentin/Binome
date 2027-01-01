@@ -224,7 +224,7 @@ function App() {
   const currentQuestion = selectedQuiz[quizIndex % Math.max(1,selectedQuiz.length)];
 
   if (intervention) return <div className="intervention-shell">
-    <header className="intervention-header"><div className="intervention-brand"><img src={`${import.meta.env.BASE_URL}binome-icon.svg`} alt="BINÔME"/><b>BINÔME</b></div><span>MODE INTERVENTION</span><button onClick={()=>{if(interventionSection==='menu'){setIntervention(false);setInterventionSheet(null);}else{setInterventionSection('menu');setInterventionSheet(null);setQuery('');}}}>{interventionSection==='menu'?'QUITTER':'ACCUEIL'}</button></header>
+    <header className="intervention-header"><button className="intervention-brand" onClick={()=>{setIntervention(false);setInterventionSection('menu');setInterventionSheet(null);}} aria-label="Retour à l’accueil"><img src={`${import.meta.env.BASE_URL}binome-icon.svg`} alt=""/><b>BINÔME</b></button><span>MODE INTERVENTION</span><button onClick={()=>{if(interventionSection==='menu'){setIntervention(false);setInterventionSheet(null);}else{setInterventionSection('menu');setInterventionSheet(null);setQuery('');}}}>{interventionSection==='menu'?'QUITTER':'ACCUEIL'}</button></header>
     <main className="intervention-content">
       {interventionSection==='menu'&&<><div className="intervention-intro"><span>ACCÈS RAPIDE</span><h1>De quoi avez-vous besoin ?</h1></div>
         <button className="intervention-action" onClick={()=>setInterventionSection('fiches')}><BookOpen/><span><b>Fiches mémo</b><small>Consulter les repères</small></span><ChevronRight/></button>
@@ -252,7 +252,7 @@ function App() {
     <main className="main">
       <header className="topbar">
         <button className="mobile-menu icon-btn" onClick={()=>setMenuOpen(!menuOpen)} aria-label="Ouvrir le menu"><Menu/></button>
-        <div className="crumb"><img src={`${import.meta.env.BASE_URL}binome-icon.svg`} alt=""/> BINÔME <span>/</span> {page.toUpperCase()}</div>
+        <button className="crumb" onClick={()=>go('Accueil')} aria-label="Retour à l’accueil"><img src={`${import.meta.env.BASE_URL}binome-icon.svg`} alt=""/> BINÔME <span>/</span> {page.toUpperCase()}</button>
         <div className="top-actions"><span className="status"><i/> Mode préparation</span><button className="account-btn" onClick={()=>go('Membre')} aria-label="Espace membre">{user?<UserRound size={17}/>:<LogIn size={17}/>}</button></div>
       </header>
       {updateAvailable && <div className="update-notice"><span>Une nouvelle version de BINÔME est disponible.</span><button onClick={() => window.location.reload()}>ACTUALISER</button></div>}
