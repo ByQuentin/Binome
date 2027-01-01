@@ -47,10 +47,11 @@ L'authentification, les favoris et les réponses quotidiennes utilisent Supabase
 1. Créer un projet Supabase.
 2. Dans **SQL Editor**, exécuter le contenu de `supabase/schema.sql`.
 3. Récupérer l'URL du projet et la clé publique (anon/publishable) dans **Project Settings → API**.
-4. Dans GitHub, ouvrir **Settings → Secrets and variables → Actions → Variables** et créer :
+4. Dans Supabase, ouvrir **Authentication → URL Configuration** et définir le Site URL et l'URL de redirection sur `https://byquentin.github.io/Binome/`.
+5. Dans GitHub, ouvrir **Settings → Secrets and variables → Actions → Variables** et créer :
    - `VITE_SUPABASE_URL` : URL du projet Supabase.
    - `VITE_SUPABASE_ANON_KEY` : clé publique anon/publishable.
-5. Relancer le workflow GitHub Pages.
+6. Relancer le workflow GitHub Pages.
 
 Pour un lancement local, copier `.env.example` vers `.env.local` et renseigner les deux valeurs avant `npm run dev`.
 
