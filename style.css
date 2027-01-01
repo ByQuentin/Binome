@@ -1319,3 +1319,5 @@ h1,h2,h3,.brand b,.hero h1,.page-heading h1,.detail-head h1{
 [data-theme="light"] .quiz-question-preview p{background:#F8F4EA;border-color:#E4DCCB;color:#302C26}
 @media(max-width:850px){.editor-quiz-library{position:static}}
 @media(max-width:560px){.editor-quiz-editor{padding:15px!important}.quiz-answer-editor-row{grid-template-columns:44px minmax(0,1fr);gap:7px;padding:6px}.quiz-question-preview{padding:12px}}
+
+.quiz-answer-correct input{padding:0!important;border:0!important;background:transparent!important;box-shadow:none!important}
