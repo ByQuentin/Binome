@@ -136,7 +136,7 @@ function App() {
   const filtered = useMemo(() => sheets.filter(s =>
     (category==='TOUT' || s.category===category) &&
     (page!=='Favoris' || favorites.includes(s.id)) &&
-    \`\${s.title} \${s.summary} \${s.category}\`.toLowerCase().includes(query.toLowerCase())
+    `${s.title} ${s.summary} ${s.category}`.toLowerCase().includes(query.toLowerCase())
   ),[category,query,page,favorites]);
 
   const go = (p:Page) => {
@@ -201,7 +201,7 @@ function App() {
   const currentQuestion = selectedQuiz[quizIndex % Math.max(1,selectedQuiz.length)];
 
   if (intervention) return <div className="intervention-shell">
-    <header className="intervention-header"><div className="intervention-brand"><img src={\`\${import.meta.env.BASE_URL}binome-icon.svg\`} alt="BINÔME"/><b>BINÔME</b></div><span>MODE INTERVENTION</span><button onClick={()=>{if(interventionSection==='menu'){setIntervention(false);setInterventionSheet(null);}else{setInterventionSection('menu');setInterventionSheet(null);setQuery('');}}}>{interventionSection==='menu'?'QUITTER':'ACCUEIL'}</button></header>
+    <header className="intervention-header"><div className="intervention-brand"><img src={`${import.meta.env.BASE_URL}binome-icon.svg`} alt="BINÔME"/><b>BINÔME</b></div><span>MODE INTERVENTION</span><button onClick={()=>{if(interventionSection==='menu'){setIntervention(false);setInterventionSheet(null);}else{setInterventionSection('menu');setInterventionSheet(null);setQuery('');}}}>{interventionSection==='menu'?'QUITTER':'ACCUEIL'}</button></header>
     <main className="intervention-content">
       {interventionSection==='menu'&&<><div className="intervention-intro"><span>ACCÈS RAPIDE</span><h1>De quoi avez-vous besoin ?</h1></div>
         <button className="intervention-action" onClick={()=>setInterventionSection('fiches')}><BookOpen/><span><b>Fiches mémo</b><small>Consulter les repères</small></span><ChevronRight/></button>
@@ -209,7 +209,7 @@ function App() {
         <p className="intervention-warning">Mode simplifié : les fiches restent des aides-mémoires généraux et ne remplacent jamais les protocoles et ordres de votre SDIS.</p>
       </>}
       {interventionSection==='fiches'&&<section className="intervention-section"><div className="intervention-intro"><span>FICHES MÉMO</span><h1>{interventionSheet?interventionSheet.title:'Trouver une fiche'}</h1></div>
-        {interventionSheet ? <><button className="intervention-back" onClick={()=>setInterventionSheet(null)}>← Retour aux fiches</button><p className="intervention-sheet-summary">{interventionSheet.summary}</p><ol className="intervention-sheet-body">{interventionSheet.body.map((line,i)=><li key={i}>{line}</li>)}</ol></> : <><input className="intervention-search" value={query} onChange={e=>setQuery(e.target.value)} placeholder="Rechercher une fiche…"/><div className="intervention-sheet-list">{sheets.filter(s=>\`\${s.title} \${s.summary} \${s.category}\`.toLowerCase().includes(query.toLowerCase())).map(s=><button key={s.id} onClick={()=>setInterventionSheet(s)}><span><small>{s.category}</small><b>{s.title}</b></span><ChevronRight/></button>)}</div></>}
+        {interventionSheet ? <><button className="intervention-back" onClick={()=>setInterventionSheet(null)}>← Retour aux fiches</button><p className="intervention-sheet-summary">{interventionSheet.summary}</p><ol className="intervention-sheet-body">{interventionSheet.body.map((line,i)=><li key={i}>{line}</li>)}</ol></> : <><input className="intervention-search" value={query} onChange={e=>setQuery(e.target.value)} placeholder="Rechercher une fiche…"/><div className="intervention-sheet-list">{sheets.filter(s=>`${s.title} ${s.summary} ${s.category}`.toLowerCase().includes(query.toLowerCase())).map(s=><button key={s.id} onClick={()=>setInterventionSheet(s)}><span><small>{s.category}</small><b>{s.title}</b></span><ChevronRight/></button>)}</div></>}
       </section>}
       {interventionSection==='tools'&&<section className="intervention-section"><div className="intervention-intro"><span>OUTILS RAPIDES</span><h1>Outils d’intervention</h1></div>
         <div className="intervention-tool-card"><div className="intervention-tool-heading"><HeartPulse/><b>Compteur de pouls</b></div><div className="intervention-tool-stats"><strong>{bpm??'—'} <small>BPM</small></strong><span>{(Math.floor(elapsed/60000)).toString().padStart(2,'0')}:{(Math.floor(elapsed/1000)%60).toString().padStart(2,'0')}.{Math.floor((elapsed%1000)/100)} <small>CHRONO</small></span></div><button className="intervention-tap" onClick={pulseTap} disabled={!pulseRunning&&pulseElapsed>0}>{pulseRunning?'BATTEMENT':pulseElapsed>0?'MESURE TERMINÉE':'DÉMARRER'}</button>{pulseRunning&&<button className="intervention-finish" onClick={finishPulse}>FIN — ARRÊTER LE CHRONO</button>}<button className="intervention-reset" onClick={resetPulse}>Réinitialiser la mesure</button></div>
@@ -219,17 +219,17 @@ function App() {
   </div>;
 
   return <div className="app-shell">
-    <aside className={\`sidebar \${menuOpen?'open':''}\`}>
-      <div className="brand"><img className="brand-logo" src={\`\${import.meta.env.BASE_URL}binome-icon.svg\`} alt="Logo BINÔME"/><div><b>BINÔME</b><small>VOTRE ALLIÉ À CHAQUE INTERVENTION</small></div></div>
+    <aside className={`sidebar ${menuOpen?'open':''}`}>
+      <div className="brand"><img className="brand-logo" src={`${import.meta.env.BASE_URL}binome-icon.svg`} alt="Logo BINÔME"/><div><b>BINÔME</b><small>VOTRE ALLIÉ À CHAQUE INTERVENTION</small></div></div>
       <div className="side-label">ESPACE OPÉRATIONNEL</div>
-      {nav.map(({label,icon:Icon})=><button key={label} className={\`nav-item \${page===label?'active':''}\`} onClick={()=>go(label)}><Icon size={18}/>{label}<ChevronRight size={15} className="nav-arrow"/></button>)}
+      {nav.map(({label,icon:Icon})=><button key={label} className={`nav-item ${page===label?'active':''}`} onClick={()=>go(label)}><Icon size={18}/>{label}<ChevronRight size={15} className="nav-arrow"/></button>)}
       <button className="nav-item member-nav" onClick={()=>go('Membre')}><UserRound size={18}/>{user?'Mon compte':'Espace membre'}<ChevronRight size={15} className="nav-arrow"/></button>
       <div className="sidebar-bottom"><div className="offline"><span className="online-dot"/> Base locale active</div><small>VERSION 0.3.0</small></div>
     </aside>
     <main className="main">
       <header className="topbar">
         <button className="mobile-menu icon-btn" onClick={()=>setMenuOpen(!menuOpen)} aria-label="Ouvrir le menu"><Menu/></button>
-        <div className="crumb"><img src={\`\${import.meta.env.BASE_URL}binome-icon.svg\`} alt=""/> BINÔME <span>/</span> {page.toUpperCase()}</div>
+        <div className="crumb"><img src={`${import.meta.env.BASE_URL}binome-icon.svg`} alt=""/> BINÔME <span>/</span> {page.toUpperCase()}</div>
         <div className="top-actions"><span className="status"><i/> Mode préparation</span><button className="account-btn" onClick={()=>go('Membre')} aria-label="Espace membre">{user?<UserRound size={17}/>:<LogIn size={17}/>}</button></div>
       </header>
       {opened ? <section className="content detail-view">
@@ -276,12 +276,12 @@ function App() {
         <div className="page-heading"><span className="eyebrow">ENTRAÎNEMENT</span><h1>Le quiz BINÔME</h1><p>Une question quotidienne, puis entraînez-vous par spécialité.</p></div>
         <div className="daily-card"><div className="daily-head"><div><span className="eyebrow red">QUESTION DU JOUR</span><h2>{new Date().toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long'})}</h2></div><div className="daily-points"><strong>{totalPoints}</strong><span>POINTS CUMULÉS</span><small>Aujourd’hui : {dailyPoints}/2</small></div></div>
           <span className="quiz-pill">{dailyQuestion.id.split('-')[0].toUpperCase()}</span><h3>{dailyQuestion.q}</h3>
-          <div className="answers">{dailyQuestion.answers.map((a,i)=><button key={i} disabled={!!dailyAnswer} className={\`answer \${dailyAnswer?.selected_index===i?'chosen':''} \${dailyAnswer&&i===dailyQuestion.correct?'correct':''}\`} onClick={()=>setDailySelection(i)}><span>{String.fromCharCode(65+i)}</span>{a}{dailyAnswer&&i===dailyQuestion.correct&&<Check size={18}/>}</button>)}</div>
-          {dailyAnswer ? <div className={\`explanation \${dailyAnswer.points===2?'good':''}\`}><b>{dailyAnswer.points===2?'Bonne réponse · 2 points':'Réponse enregistrée · 1 point'}</b><p>{dailyQuestion.explain}</p></div> : <button className="primary-btn wide" disabled={dailySelection===null} onClick={()=>void saveDailyAnswer()}>Valider ma réponse <ArrowRight size={17}/></button>}
+          <div className="answers">{dailyQuestion.answers.map((a,i)=><button key={i} disabled={!!dailyAnswer} className={`answer ${dailyAnswer?.selected_index===i?'chosen':''} ${dailyAnswer&&i===dailyQuestion.correct?'correct':''}`} onClick={()=>setDailySelection(i)}><span>{String.fromCharCode(65+i)}</span>{a}{dailyAnswer&&i===dailyQuestion.correct&&<Check size={18}/>}</button>)}</div>
+          {dailyAnswer ? <div className={`explanation ${dailyAnswer.points===2?'good':''}`}><b>{dailyAnswer.points===2?'Bonne réponse · 2 points':'Réponse enregistrée · 1 point'}</b><p>{dailyQuestion.explain}</p></div> : <button className="primary-btn wide" disabled={dailySelection===null} onClick={()=>void saveDailyAnswer()}>Valider ma réponse <ArrowRight size={17}/></button>}
           <p className="points-rule">Barème : 1 point pour une réponse envoyée + 1 point si elle est correcte. Aucune réponse = 0 point. Une seule tentative par jour.</p>
         </div>
         <div className="section-title"><div><span className="eyebrow">À VOUS DE JOUER</span><h2>Choisir un quiz</h2></div></div>
-        {!quizCategory ? <div className="category-grid">{categories.map((c,i)=><button className="category-card" key={c} onClick={()=>{setQuizCategory(c);setQuizIndex(0);setQuizAnswer(null);}}><span className="category-number">{String(i+1).padStart(2,'0')}</span><b>{c}</b><small>{quizSets[c].length} questions · entraînement</small><ArrowRight/></button>)}</div> : <div className="quiz-card"><button className="back-link" onClick={()=>{setQuizCategory(null);setQuizAnswer(null);}}>← Tous les quiz</button><div className="quiz-top"><span>{quizCategory}</span><span className="quiz-pill">QUESTION {quizIndex+1}</span></div><h2>{currentQuestion.q}</h2><div className="answers">{currentQuestion.answers.map((a,i)=><button key={i} disabled={quizAnswer!==null} className={\`answer \${quizAnswer===i?'chosen':''} \${quizAnswer!==null&&i===currentQuestion.correct?'correct':''}\`} onClick={()=>setQuizAnswer(i)}><span>{String.fromCharCode(65+i)}</span>{a}{quizAnswer!==null&&i===currentQuestion.correct&&<Check size={18}/>}</button>)}</div>{quizAnswer!==null&&<div className={\`explanation \${quizAnswer===currentQuestion.correct?'good':''}\`}><b>{quizAnswer===currentQuestion.correct?'Bonne réponse':'À revoir'}</b><p>{currentQuestion.explain}</p></div>}<button className="primary-btn wide" disabled={quizAnswer===null} onClick={()=>{setQuizIndex(i=>(i+1)%selectedQuiz.length);setQuizAnswer(null);}}>Question suivante <ArrowRight size={17}/></button></div>}
+        {!quizCategory ? <div className="category-grid">{categories.map((c,i)=><button className="category-card" key={c} onClick={()=>{setQuizCategory(c);setQuizIndex(0);setQuizAnswer(null);}}><span className="category-number">{String(i+1).padStart(2,'0')}</span><b>{c}</b><small>{quizSets[c].length} questions · entraînement</small><ArrowRight/></button>)}</div> : <div className="quiz-card"><button className="back-link" onClick={()=>{setQuizCategory(null);setQuizAnswer(null);}}>← Tous les quiz</button><div className="quiz-top"><span>{quizCategory}</span><span className="quiz-pill">QUESTION {quizIndex+1}</span></div><h2>{currentQuestion.q}</h2><div className="answers">{currentQuestion.answers.map((a,i)=><button key={i} disabled={quizAnswer!==null} className={`answer ${quizAnswer===i?'chosen':''} ${quizAnswer!==null&&i===currentQuestion.correct?'correct':''}`} onClick={()=>setQuizAnswer(i)}><span>{String.fromCharCode(65+i)}</span>{a}{quizAnswer!==null&&i===currentQuestion.correct&&<Check size={18}/>}</button>)}</div>{quizAnswer!==null&&<div className={`explanation ${quizAnswer===currentQuestion.correct?'good':''}`}><b>{quizAnswer===currentQuestion.correct?'Bonne réponse':'À revoir'}</b><p>{currentQuestion.explain}</p></div>}<button className="primary-btn wide" disabled={quizAnswer===null} onClick={()=>{setQuizIndex(i=>(i+1)%selectedQuiz.length);setQuizAnswer(null);}}>Question suivante <ArrowRight size={17}/></button></div>}
         <div className="notice"><Info size={18}/><p>Questions pédagogiques de démonstration. Les contenus seront à compléter et à valider selon les référentiels et pratiques de votre SDIS.</p></div>
       </section>}
       {page==='Membre' && <section className="content member-content">
