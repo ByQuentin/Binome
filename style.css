@@ -1121,3 +1121,13 @@ h1,h2,h3,.brand b,.hero h1,.page-heading h1,.detail-head h1{
 .intervention-block-card:active{border-color:var(--accent);background:var(--surface-soft)}
 .intervention-block-card:disabled{opacity:.4}
 @media(max-width:420px){.intervention-block-grid{grid-template-columns:1fr}.intervention-block-card{min-height:72px;flex-direction:row;justify-content:flex-start;text-align:left;gap:14px}}
+
+
+/* ---- v7 : bouton "Retour à l'accueil intervention" mis en avant ---- */
+.intervention-section>.intervention-back:first-child{
+  display:flex;align-items:center;justify-content:center;
+  width:100%;min-height:48px;margin-bottom:18px;
+  background:var(--surface);border:1px solid var(--line);border-radius:var(--radius-s);
+  color:var(--text)!important;font-size:13px;font-weight:800;
+}
+.intervention-section>.intervention-back:first-child:active{border-color:var(--accent);color:var(--accent)!important}
