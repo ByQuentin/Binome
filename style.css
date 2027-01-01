@@ -1198,3 +1198,34 @@ h1,h2,h3,.brand b,.hero h1,.page-heading h1,.detail-head h1{
 [data-theme="light"] .editor-writing-toolbar{background:#EEE8DC;border-color:#E4DCCB}
 @media(max-width:850px){.editor-layout{grid-template-columns:1fr}.editor-sheet-library{position:static}.editor-items{max-height:300px}.editor-body-input,.editor-writing-preview{min-height:340px}}
 @media(max-width:560px){.admin-heading{align-items:flex-start}.admin-heading-mark{display:none}.admin-overview>div{padding:11px 9px;gap:3px}.admin-overview span{font-size:8px}.admin-overview b{font-size:22px}.admin-overview small{font-size:9px}.editor-field-grid{grid-template-columns:1fr}.editor-sheet-editor{padding:15px!important}.editor-body-input,.editor-writing-preview{min-height:300px;font-size:14px!important}.editor-save-row{align-items:stretch;flex-direction:column}.editor-save-row .primary-btn{width:100%}}
+
+
+/* BINÔME 0.13.0 — rédaction et lecture enrichies */
+.editor-format-tools{display:flex;align-items:center;flex-wrap:wrap;gap:5px;padding:8px 10px;background:var(--surface);border:1px solid var(--line);border-top:0}
+.editor-format-tools button{display:grid;place-items:center;width:34px;height:32px;border:1px solid var(--line);border-radius:5px;background:var(--bg);color:var(--text);cursor:pointer;transition:background .15s,border-color .15s}
+.editor-format-tools button:hover{background:var(--surface-soft);border-color:var(--accent)}
+.editor-format-tools>span{width:1px;height:21px;background:var(--line);margin:0 4px}
+.editor-writing-preview{overflow-wrap:anywhere}
+.sheet-rich-content{display:flex;flex-direction:column;gap:15px;color:inherit;font-size:14px;line-height:1.8}
+.sheet-rich-content p{margin:0;color:inherit;line-height:1.85}
+.sheet-rich-content h2{margin:9px 0 0;padding:0 0 9px;border-bottom:1px solid color-mix(in srgb,currentColor 16%,transparent);font-size:18px;line-height:1.35;font-weight:850;letter-spacing:-.25px}
+.sheet-rich-content h3{margin:5px 0 0;font-size:15px;line-height:1.4;font-weight:800}
+.sheet-rich-content h2 small,.sheet-rich-content h3 small{display:block;margin-top:8px;font-size:inherit;font-weight:450;line-height:1.75;color:inherit;opacity:.88}
+.sheet-rich-content ul,.sheet-rich-content ol{margin:0;padding-left:23px;display:flex;flex-direction:column;gap:7px}
+.sheet-rich-content li{padding-left:4px;line-height:1.75;color:inherit}
+.sheet-rich-content li::marker{color:#d64b57;font-weight:800}
+.sheet-rich-content strong{font-weight:800;color:inherit}
+.sheet-rich-content code{padding:2px 5px;border-radius:4px;background:color-mix(in srgb,currentColor 10%,transparent);font-size:.92em}
+.sheet-callout{display:flex;flex-direction:column;gap:5px;margin:2px 0;padding:13px 15px;border:1px solid color-mix(in srgb,#d64b57 32%,transparent);border-left:3px solid #d64b57;border-radius:7px;background:color-mix(in srgb,#d64b57 8%,transparent)}
+.sheet-callout>span{font-size:9px;font-weight:900;letter-spacing:1.1px;color:#df6570}
+.sheet-callout p{margin:0;font-size:13px;line-height:1.7}
+.detail-card>.sheet-rich-content{margin-top:20px;max-width:760px}
+.detail-card>.sheet-rich-content p{font-size:14px;line-height:1.85;color:#d1d4da}
+.detail-card>.sheet-rich-content h2,.detail-card>.sheet-rich-content h3{color:#f3f4f6}
+.detail-card>.sheet-rich-content li{font-size:14px;color:#d1d4da;border:0;padding:2px 0}
+.intervention-sheet-body.sheet-rich-content{padding:0;margin:18px 0;max-width:760px}
+.intervention-sheet-body.sheet-rich-content p{font-size:14px;line-height:1.8;color:inherit}
+.editor-writing-preview .sheet-rich-content{min-height:390px}
+[data-theme="light"] .detail-card>.sheet-rich-content p,[data-theme="light"] .detail-card>.sheet-rich-content li{color:#303b48}
+[data-theme="light"] .detail-card>.sheet-rich-content h2,[data-theme="light"] .detail-card>.sheet-rich-content h3{color:#202833}
+@media(max-width:560px){.editor-format-tools{gap:4px;padding:7px}.editor-format-tools button{width:32px;height:31px}.sheet-rich-content{font-size:14px;gap:13px}.sheet-rich-content h2{font-size:17px}.detail-card>.sheet-rich-content p,.detail-card>.sheet-rich-content li{font-size:14px}}
