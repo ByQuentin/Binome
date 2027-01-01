@@ -392,7 +392,7 @@ function App() {
           <button className="quick-card" onClick={()=>go('Quiz')}><div className="quick-icon"><Target/></div><b>Entraînement</b><span>Testez vos connaissances</span><ArrowRight/></button>
         </div>
         <div className="section-title"><div><span className="eyebrow">À DÉCOUVRIR</span><h2>Fiches récentes</h2></div><button className="text-link" onClick={()=>go('Fiches')}>Tout voir <ArrowRight size={15}/></button></div>
-        <div className="sheet-list">{sheets.filter(s=>s.kind==='Urgence').slice(0,3).map(s=><SheetRow key={s.id} sheet={s} onOpen={setOpened} saved={favorites.includes(s.id)} onSave={toggleFav} canSave={!!user}/>)}</div>
+        <div className="sheet-list">{sheets.filter(s=>s.kind==='Urgence'||(s.kind as string)==='Situation').slice(0,3).map(s=><SheetRow key={s.id} sheet={s} onOpen={setOpened} saved={favorites.includes(s.id)} onSave={toggleFav} canSave={!!user}/>)}</div>
       </section>}
       {(page==='Fiches'||page==='Favoris') && <section className="content">
         <div className="page-heading"><span className="eyebrow">BASE DE CONNAISSANCES</span><h1>{page==='Favoris'?'Vos favoris':'Fiches mémo'}</h1><p>Retrouvez rapidement les repères classés par domaine.</p></div>
