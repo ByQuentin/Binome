@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { BookOpen, ClipboardList, Users, Plus, Save, Trash2, Shield, Search, FileText, Tag, Eye, Pencil, Layers, CheckCircle2, Bold, Italic, Heading2, Heading3, List, ListOrdered, Quote, MinusCircle } from 'lucide-react';
+import { BookOpen, ClipboardList, Users, Plus, Save, Trash2, Shield, Search, FileText, Tag, Eye, Pencil, Layers, CheckCircle2, Bold, Italic, Heading2, Heading3, List, ListOrdered, Quote, MinusCircle, UserRound, Mail, CalendarDays, ShieldCheck, Award } from 'lucide-react';
 import SheetContent from './SheetContent';
 
 type AppRole = 'admin' | 'editeur' | 'vip' | 'pompier' | 'civil';
@@ -230,17 +230,32 @@ export default function EditorPanel({supabase,isAdmin,currentUserId,onContentCha
         <div className="editor-save-row"><span><CheckCircle2 size={15}/> La question sera publiée dans les quiz et pourra être tirée pour la question du jour.</span><button className="primary-btn" disabled={busy}><Save size={16}/>{busy?'Enregistrement…':'Enregistrer la question'}</button></div>
       </form>
     </div>}
-    {tab==='Membres'&&<div className="editor-layout members-editor">
-      <div className="editor-list-panel"><div className="editor-panel-head"><b>Comptes membres</b><span>{members.length} compte(s)</span></div><input className="editor-search" value={search} onChange={e=>setSearch(e.target.value)} placeholder="Nom ou e-mail…"/><div className="editor-items">{members.filter(m=>(m.email+' '+m.display_name+' '+m.role).toLowerCase().includes(search.toLowerCase())).map(m=><button key={m.id} className={selectedMember===m.id?'selected':''} onClick={()=>selectMember(m)}><span><b>{m.display_name||'Sans nom'}</b><small>{m.email||m.id}</small></span><em>{roleLabels[m.role]}</em></button>)}</div></div>
-      <form className="editor-form" onSubmit={saveMember}>{memberDraft?<><div className="editor-form-head"><div><span className="eyebrow">COMPTE MEMBRE</span><h2>Modifier le membre</h2></div><Shield size={22}/></div><label>Adresse e-mail<input value={memberDraft.email??''} readOnly/></label><label>Nom affiché<input value={memberDraft.display_name??''} maxLength={80} onChange={e=>setMemberDraft({...memberDraft,display_name:e.target.value})}/></label><label>Statut {isAdmin?<select value={memberDraft.role} onChange={e=>setMemberDraft({...memberDraft,role:e.target.value as AppRole})}><option value="civil">Civil</option><option value="pompier">Pompier</option><option value="vip">VIP</option><option value="editeur">Éditeur</option><option value="admin">Admin</option></select>:<input value={roleLabels[memberDraft.role]} readOnly/>}</label><p className="editor-permission-note">{isAdmin?'Vous pouvez modifier le statut de ce membre.':'Vous pouvez modifier ses informations, mais seul un administrateur peut changer son statut.'}</p><button className="primary-btn wide" disabled={busy}><Save size={16}/> {busy?'Enregistrement…':'Enregistrer le membre'}</button>
-        {isAdmin&&memberDraft.role!=='admin'&&<div className="member-points-adjustment">
-          <div className="editor-section-title"><span>PTS</span><div><b>Gestion des points du quiz</b><small>Solde actuel du membre</small></div></div>
-          <div className="member-points-balance">{memberPoints===null?'Chargement…':<><strong>{memberPoints}</strong><span>points</span></>}</div>
-          <label>Nombre de points à retirer<input type="number" min="1" max={memberPoints??undefined} step="1" value={pointsToRemove} onChange={e=>setPointsToRemove(e.target.value)} placeholder="Ex. : 5"/></label>
-          <label>Motif du retrait<textarea rows={2} maxLength={250} value={pointsReason} onChange={e=>setPointsReason(e.target.value)} placeholder="Expliquez brièvement la raison…"/></label>
-          <button type="button" className="member-points-remove" disabled={busy||memberPoints===null||memberPoints<=0||!pointsToRemove||!pointsReason.trim()} onClick={()=>void removeMemberPoints()}><MinusCircle size={16}/>{busy?'Traitement…':'Retirer les points'}</button>
-          <small className="editor-permission-note">Chaque retrait est enregistré et ne peut pas faire passer le solde sous zéro.</small>
-        </div>}</>:<div className="editor-empty"><Users size={28}/><b>Sélectionnez un membre</b><span>Choisissez un compte dans la liste pour modifier ses informations.</span></div>}</form>
+    {tab==='Membres'&&<div className="members-workspace">
+      <aside className="editor-list-panel members-directory">
+        <div className="members-directory-head"><div><span className="eyebrow">ANNUAIRE BINÔME</span><h2>Les membres</h2><p>Retrouvez et gérez les comptes de la communauté.</p></div><div className="members-total"><strong>{members.length}</strong><span>COMPTES</span></div></div>
+        <div className="members-search"><Search size={16}/><input aria-label="Rechercher un membre" value={search} onChange={e=>setSearch(e.target.value)} placeholder="Rechercher un nom ou e-mail…"/></div>
+        <div className="members-list-meta"><span>{members.filter(m=>(m.email+' '+m.display_name+' '+m.role).toLowerCase().includes(search.toLowerCase())).length} résultat(s)</span><span>Inscription récente en premier</span></div>
+        <div className="members-list">{members.filter(m=>(m.email+' '+m.display_name+' '+m.role).toLowerCase().includes(search.toLowerCase())).map(m=><button key={m.id} className={selectedMember===m.id?'selected':''} onClick={()=>selectMember(m)}><span className="members-avatar"><UserRound size={17}/></span><span className="members-list-copy"><b>{m.display_name||'Sans nom'}</b><small>{m.email||m.id}</small></span><span className={'member-role-pill role-'+m.role}>{roleLabels[m.role]}</span><span className="members-chevron">›</span></button>)}</div>
+      </aside>
+      <div className="members-detail-column">
+        {memberDraft?<form className="editor-form members-detail" onSubmit={saveMember}>
+          <div className="members-profile-head"><div className="members-profile-avatar"><UserRound size={25}/></div><div><span className="eyebrow">FICHE MEMBRE</span><h2>{memberDraft.display_name||'Membre sans nom'}</h2><p>{memberDraft.email||'Adresse e-mail indisponible'}</p></div><span className={'member-role-pill role-'+memberDraft.role}>{roleLabels[memberDraft.role]}</span></div>
+          <div className="members-detail-stats"><div><Mail size={15}/><span><small>IDENTIFIANT</small><b>{memberDraft.email||'Non renseigné'}</b></span></div><div><CalendarDays size={15}/><span><small>INSCRIT LE</small><b>{memberDraft.created_at?new Date(memberDraft.created_at).toLocaleDateString('fr-FR',{day:'2-digit',month:'long',year:'numeric'}):'Date inconnue'}</b></span></div></div>
+          <div className="members-section-heading"><span>01</span><div><b>Informations du compte</b><small>Identité et niveau d’accès</small></div></div>
+          <label>Adresse e-mail<input value={memberDraft.email??''} readOnly/></label>
+          <label>Nom affiché<input value={memberDraft.display_name??''} maxLength={80} onChange={e=>setMemberDraft({...memberDraft,display_name:e.target.value})} placeholder="Nom visible dans BINÔME"/></label>
+          <label>Statut {isAdmin?<select value={memberDraft.role} onChange={e=>setMemberDraft({...memberDraft,role:e.target.value as AppRole})}><option value="civil">Civil</option><option value="pompier">Pompier</option><option value="vip">VIP</option><option value="editeur">Éditeur</option><option value="admin">Admin</option></select>:<input value={roleLabels[memberDraft.role]} readOnly/>}</label>
+          <p className="editor-permission-note">{isAdmin?'Vous pouvez modifier le statut de ce membre.':'Vous pouvez modifier ses informations, mais seul un administrateur peut changer son statut.'}</p>
+          <div className="members-save-bar"><span><ShieldCheck size={15}/> Les changements sont enregistrés après validation.</span><button className="primary-btn" disabled={busy}><Save size={16}/>{busy?'Enregistrement…':'Enregistrer'}</button></div>
+          {isAdmin&&memberDraft.role!=='admin'&&<div className="member-points-adjustment">
+            <div className="members-section-heading"><span><Award size={15}/></span><div><b>Points du quiz</b><small>Gestion du score de ce membre</small></div></div>
+            <div className="member-points-balance">{memberPoints===null?'Chargement…':<><strong>{memberPoints}</strong><span>points au total</span></>}</div>
+            <div className="members-points-fields"><label>Points à retirer<input type="number" min="1" max={memberPoints??undefined} step="1" value={pointsToRemove} onChange={e=>setPointsToRemove(e.target.value)} placeholder="Ex. : 5"/></label><label>Motif<textarea rows={2} maxLength={250} value={pointsReason} onChange={e=>setPointsReason(e.target.value)} placeholder="Expliquez brièvement la raison…"/></label></div>
+            <button type="button" className="member-points-remove" disabled={busy||memberPoints===null||memberPoints<=0||!pointsToRemove||!pointsReason.trim()} onClick={()=>void removeMemberPoints()}><MinusCircle size={16}/>{busy?'Traitement…':'Retirer les points'}</button>
+            <small className="editor-permission-note">Chaque retrait est enregistré et ne peut pas faire passer le solde sous zéro.</small>
+          </div>}
+        </form>:<div className="editor-form members-empty-state"><div className="members-empty-icon"><Users size={27}/></div><span className="eyebrow">GESTION DES COMPTES</span><h2>Sélectionnez un membre</h2><p>Choisissez un compte dans l’annuaire pour consulter ses informations, modifier son statut ou gérer ses points de quiz.</p></div>}
+      </div>
     </div>}
   </section>;
 }
