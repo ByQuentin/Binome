@@ -1591,12 +1591,3 @@ h1,h2,h3,.brand b,.hero h1,.page-heading h1,.detail-head h1{
 }
 
 
-/* BINÔME 0.22.0 — accès direct aux fiches du mode intervention */
-.intervention-library-tools{display:flex;flex-direction:column;gap:12px;margin:0 0 16px}
-.intervention-library-tools .intervention-search{width:100%;margin:0}
-.intervention-filter-row{display:flex;gap:7px;overflow-x:auto;padding:1px 0 5px;scrollbar-width:thin}
-.intervention-filter-row button{flex:none;padding:8px 12px;border:1px solid var(--line);border-radius:5px;background:var(--surface);color:var(--muted);font:inherit;font-size:10px;font-weight:750;cursor:pointer}
-.intervention-filter-row button:hover,.intervention-filter-row button.active{border-color:var(--accent);background:var(--surface-soft);color:var(--text)}
-.intervention-sheet-list>button>span{display:flex;flex-direction:column;gap:4px;min-width:0}
-.intervention-sheet-list>button em{overflow:hidden;color:var(--muted);font-size:10px;font-style:normal;text-overflow:ellipsis;white-space:nowrap}
-@media(max-width:620px){.intervention-library-tools{gap:9px}.intervention-filter-row{margin-right:-3px;padding-bottom:7px}.intervention-filter-row button{padding:9px 12px}.intervention-sheet-list>button{padding:13px 10px}.intervention-sheet-list>button em{font-size:9px}}
