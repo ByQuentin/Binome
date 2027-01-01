@@ -39,7 +39,7 @@ const pages: Record<LegalPageKey, { eyebrow: string; intro: string; sections: { 
       { title: 'Compte utilisateur', body: [
         'L’utilisateur s’engage à fournir une adresse e-mail valide, à choisir un nom affiché approprié et à préserver la confidentialité de ses moyens d’authentification.',
         'Un compte est personnel. Toute utilisation réalisée depuis le compte est réputée effectuée par son titulaire, sauf signalement d’un accès non autorisé.',
-        'L’utilisateur peut demander la fermeture de son compte et l’effacement des données associées en écrivant à contact@byquentin.fr.'
+        'L’utilisateur peut supprimer directement son compte depuis son espace personnel, dans la rubrique « Suppression du compte ». La suppression est définitive et nécessite une confirmation explicite.'
       ]},
       { title: 'Utilisation autorisée', body: [
         'L’utilisateur s’engage à utiliser BINÔME conformément aux lois et règlements, à ne pas porter atteinte au fonctionnement ou à la sécurité du service, à ne pas tenter d’accéder à des données ou fonctions non autorisées et à ne pas détourner le service à des fins illicites.',
@@ -70,7 +70,7 @@ const pages: Record<LegalPageKey, { eyebrow: string; intro: string; sections: { 
       ]},
       { title: 'Données traitées', body: [
         'Compte : adresse e-mail, nom affiché, identifiant technique du compte, rôle attribué, informations de création du compte et, pour les nouvelles inscriptions, version des conditions acceptées et horodatage de cette acceptation.',
-        'Fonctionnalités : identifiants des fiches ajoutées aux favoris, réponses et dates de participation aux quiz, ainsi que les points associés et les éventuels ajustements de score.',
+        'Fonctionnalités : identifiants des fiches ajoutées aux favoris, réponses et dates de participation aux quiz, points associés et éventuels ajustements de score. Si vous envoyez un signalement, son type, son sujet, son contenu, la page concernée et son état de traitement sont également enregistrés.',
         'Connexion Google : si cette méthode est choisie, Google transmet les informations nécessaires à l’authentification, notamment un identifiant de compte et les informations de profil autorisées.',
         'Données techniques : informations de connexion et journaux techniques susceptibles d’être traités par les prestataires d’hébergement et de sécurité, notamment l’adresse IP, le navigateur et les requêtes nécessaires au fonctionnement du site.',
         'BINÔME ne demande pas de données de santé, de données opérationnelles nominatives ou de données sensibles dans le cadre de ses fonctionnalités actuelles. N’inscrivez pas de telles informations dans votre nom affiché.'
@@ -81,13 +81,13 @@ const pages: Record<LegalPageKey, { eyebrow: string; intro: string; sections: { 
         'Répondre aux demandes des utilisateurs et respecter les obligations légales : intérêt légitime ou obligation légale selon la demande.'
       ]},
       { title: 'Destinataires et prestataires', body: [
-        'Les données nécessaires sont accessibles à l’éditeur habilité et aux prestataires techniques dans la limite de leurs fonctions.',
+        'Les données nécessaires sont accessibles à l’éditeur habilité et aux prestataires techniques dans la limite de leurs fonctions. Les signalements sont accessibles uniquement aux comptes disposant d’un rôle Éditeur ou Admin, ainsi qu’à leur auteur pour consulter son propre envoi.',
         'GitHub, Inc. fournit l’hébergement du site statique via GitHub Pages. GitHub peut traiter des données techniques et journaux liés à la consultation du site.',
         'Supabase fournit la base de données et l’authentification. La région principale du projet est eu-west-2, à Londres (Royaume-Uni). Supabase indique que les données principales de la base et de l’authentification sont hébergées dans la région choisie ; certaines opérations de support, de télémétrie ou de fonctionnement peuvent impliquer d’autres localisations selon sa documentation et ses sous-traitants.',
         'Google intervient uniquement si l’utilisateur choisit la connexion Google. Les traitements effectués par Google sont également soumis à ses propres conditions et à sa politique de confidentialité.'
       ]},
       { title: 'Durées de conservation', body: [
-        'Les données du compte et les données fonctionnelles associées sont conservées pendant la durée d’existence du compte. Elles sont supprimées ou rendues anonymes à la suite d’une demande de fermeture, sous réserve des obligations légales, de la sécurité et des délais techniques de sauvegarde.',
+        'Les données du compte et les données fonctionnelles associées sont conservées pendant la durée d’existence du compte. Lors de la suppression, le profil, les favoris, les réponses aux quiz et les points rattachés au compte sont supprimés. Les signalements qui doivent encore être suivis peuvent être conservés avec leur lien au compte supprimé retiré, puis supprimés ou anonymisés lorsqu’ils ne sont plus nécessaires. Les délais techniques de sauvegarde et les obligations légales restent applicables.',
         'Les journaux techniques sont conservés selon les durées définies par les prestataires concernés et nécessaires à la sécurité et au fonctionnement de leurs services.',
         'Les demandes adressées par e-mail sont conservées le temps nécessaire à leur traitement et au suivi de la demande, puis archivées ou supprimées selon les obligations applicables.'
       ]},
@@ -161,8 +161,8 @@ const pages: Record<LegalPageKey, { eyebrow: string; intro: string; sections: { 
         'La demande est traitée dans les délais légaux. Une réponse peut nécessiter un délai supplémentaire dans les cas prévus par le règlement.'
       ]},
       { title: 'Avant de fermer votre compte', body: [
-        'La fermeture entraîne la perte de l’accès au compte, aux favoris synchronisés, à l’historique de participation aux quiz et aux points associés. Les contenus publics de BINÔME restent accessibles sans compte.',
-        'La suppression n’est pas encore proposée par un bouton automatique dans l’application : elle est réalisée après réception et vérification de votre demande.'
+        'La suppression entraîne la perte de l’accès au compte, aux favoris synchronisés, à l’historique de participation aux quiz et aux points associés. Les contenus publics de BINÔME restent accessibles sans compte. Les signalements encore nécessaires à leur traitement peuvent être conservés sans rattachement au compte supprimé.',
+        'Pour supprimer votre compte, ouvrez « Mon compte », descendez jusqu’à « Suppression du compte », saisissez exactement SUPPRIMER MON COMPTE puis confirmez. La demande est exécutée côté serveur à partir de votre session authentifiée ; le dernier compte administrateur est protégé contre une suppression accidentelle.'
       ]}
     ]
   }
@@ -188,7 +188,7 @@ export default function LegalPages({ page, onNavigate }: { page: LegalPageKey; o
       <div><span className="eyebrow">AUTRES DOCUMENTS</span><p>Consultez les autres informations juridiques de BINÔME.</p></div>
       <div className="legal-nav-links">{links.filter(item => item !== page).map(item => <button key={item} onClick={() => onNavigate(item)}>{item}</button>)}</div>
     </div>
-    <p className="legal-updated">Dernière mise à jour : 1er janvier 2027 · Version 1.0</p>
+    <p className="legal-updated">Dernière mise à jour : 1er janvier 2027 · Version 2.0</p>
     <button className="back-link legal-back" onClick={() => onNavigate('Mentions légales')}><ArrowLeft size={15}/> Retour aux mentions légales</button>
   </section>;
 }
