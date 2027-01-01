@@ -105,6 +105,7 @@ function App() {
   });
   const [isInstallableDevice,setIsInstallableDevice] = useState(false);
   const [isIosDevice,setIsIosDevice] = useState(false);
+  const [isSafariBrowser,setIsSafariBrowser] = useState(false);
   const [query,setQuery] = useState('');
   const [category,setCategory] = useState('TOUT');
   const [sheetMode,setSheetMode] = useState<'Révision'|'Formation'|'Urgence'>('Urgence');
@@ -163,6 +164,7 @@ function App() {
     const standalone = window.matchMedia('(display-mode: standalone)').matches || (navigator as Navigator & {standalone?: boolean}).standalone === true;
     const mobile = window.matchMedia('(max-width: 767px)').matches || /Android|iPhone|iPad|iPod/i.test(ua);
     setIsIosDevice(ios);
+    setIsSafariBrowser(/Safari/i.test(ua) && !/CriOS|FxiOS|EdgiOS|OPiOS/i.test(ua));
     setIsInstallableDevice(mobile && !standalone);
     if (standalone) setInstallDismissed(true);
     const onBeforeInstall = (event: Event) => {
@@ -472,6 +474,7 @@ function App() {
       {(profile?.role==='admin'||profile?.role==='editeur')&&<button className={`nav-item ${page==='Édition'?'active':''}`} onClick={()=>go('Édition')}><Shield size={18}/>Espace édition<ChevronRight size={15} className="nav-arrow"/></button>}
       <div className="sidebar-bottom"><div className={`offline ${isOnline?'is-online':'is-offline'}`}><span className="online-dot"/> {isOnline?'Connexion disponible':'Hors ligne'}</div><small>VERSION {APP_VERSION}</small></div>
     </aside>
+    {menuOpen && <button className="sidebar-backdrop" onClick={()=>setMenuOpen(false)} aria-label="Fermer le menu" />}
     <main className="main">
       <header className="topbar">        <button className="mobile-menu icon-btn" onClick={()=>setMenuOpen(!menuOpen)} aria-label="Ouvrir le menu"><Menu/></button>
         <button className="crumb" onClick={()=>go('Accueil')} aria-label="Retour à l’accueil"><img src={`${import.meta.env.BASE_URL}binome-icon.svg`} alt=""/> BINÔME <span>/</span> {page.toUpperCase()}</button>
@@ -479,8 +482,8 @@ function App() {
       </header>
       {isInstallableDevice && !installDismissed && <aside className="install-banner" role="region" aria-label="Installer BINÔME">
         <div className="install-app-icon"><img src={`${import.meta.env.BASE_URL}binome-icon.svg`} alt=""/></div>
-        <div className="install-banner-copy"><b>Emportez BINÔME partout</b><span>Installez l’application sur votre téléphone pour un accès direct, même plus simplement depuis l’écran d’accueil.</span>
-          {showInstallHelp && <small>{isIosDevice ? 'Sur iPhone : appuyez sur Partager dans Safari, puis « Sur l’écran d’accueil » et Ajouter.' : 'Dans le menu de votre navigateur, choisissez « Installer l’application » ou « Ajouter à l’écran d’accueil ». '}</small>}
+        <div className="install-banner-copy"><b>Emportez BINÔME partout</b><span>Retrouvez vos outils directement depuis l’écran d’accueil.</span>
+          {showInstallHelp && <small>{isIosDevice ? '${isSafariBrowser ? 'Sur iPhone : appuyez sur Partager dans Safari, puis « Sur l’écran d’accueil » et Ajouter.' : 'Pour installer BINÔME sur iPhone, ouvrez d’abord cette page dans Safari.'}' : 'Dans le menu de votre navigateur, choisissez « Installer l’application » ou « Ajouter à l’écran d’accueil ». '}</small>}
         </div>
         <div className="install-banner-actions"><button className="install-cta" onClick={()=>void installApp()}>{installPrompt?'Installer':isIosDevice?'Comment faire':'Installer'}</button><button className="install-dismiss" onClick={dismissInstallBanner} aria-label="Fermer le conseil d’installation"><X size={17}/></button></div>
       </aside>}
