@@ -683,9 +683,19 @@ function App() {
   const currentQuestion = selectedQuiz[quizIndex % Math.max(1,selectedQuiz.length)] ?? dailyQuestion;
 
   const suapTitleToBlock: Record<string,string> = {
-    'Bilan initial':'CONSCIENCE','Victime inconsciente':'CONSCIENCE','Suspicion d’AVC':'CONSCIENCE',
+    'Bilan initial':'CONSCIENCE',
+    'Victime inconsciente':'CONSCIENCE',
+    'Suspicion d’AVC':'CONSCIENCE',
+    'Crise convulsive':'CONSCIENCE',
+    'Malaise':'CONSCIENCE',
+    'Malaise hypoglycémique':'CONSCIENCE',
     'Obstruction des voies aériennes':'VENTILATION',
-    'Hémorragie':'CIRCULATION','Arrêt cardiaque':'CIRCULATION',
+    'Détresse respiratoire':'VENTILATION',
+    'Réaction allergique grave':'VENTILATION',
+    'Hémorragie':'CIRCULATION',
+    'Arrêt cardiaque':'CIRCULATION',
+    'Détresse circulatoire':'CIRCULATION',
+    'Douleur thoracique':'CIRCULATION',
   };
   const suapBlocks: {key:string;label:string;icon:typeof Brain}[] = [
     {key:'CONSCIENCE',label:'Conscience',icon:Brain},
