@@ -11,10 +11,10 @@ import SheetContent from './SheetContent';
 import LegalPages, { type LegalPageKey } from './LegalPages';
 import { extendedSheets } from './library';
 
-type Page = 'Accueil' | 'Fiches' | 'Outils' | 'Quiz' | 'Favoris' | 'Membre' | 'Édition' | LegalPageKey;
+type Page = 'Accueil' | 'Fiches' | 'Outils' | 'Quiz' | 'Favoris' | 'Membre' | 'Édition' | 'Signalement' | LegalPageKey;
 type Sheet = { id: string; category: string; title: string; summary: string; body: string[]; tag: string; kind?: 'Révision' | 'Formation' | 'Urgence' | null; source?: string | null };
-type QuizQuestion = { id: string; q: string; answers: string[]; correct: number; explain: string };
-type DailyAnswer = { selected_index: number; points: number; question_date: string };
+type QuizQuestion = { id: string; q: string; answers: string[]; explain: string };
+type DailyAnswer = { selected_index: number; points: number; question_date: string; is_correct?: boolean; explanation?: string };
 type AppRole = 'admin' | 'editeur' | 'vip' | 'pompier' | 'civil';
 type MemberProfile = { display_name: string | null; role: AppRole; organization_name: string | null };
 const roleLabels: Record<AppRole, string> = { admin: 'Admin', editeur: 'Éditeur', vip: 'VIP', pompier: 'Pompier', civil: 'Civil' };
@@ -122,7 +122,7 @@ const nav: {label:Page; icon:any}[] = [
 const nominalLoss: Record<string, {flow:number; loss:number}> = {
   '45': {flow:250,loss:1.5}, '70': {flow:500,loss:0.55}, '110': {flow:1000,loss:0.28}
 };
-const APP_VERSION = '0.19.0';
+const APP_VERSION = '0.20.0';
 const supabaseUrl = (import.meta.env.VITE_SUPABASE_URL as string | undefined) || 'https://jmljypcvhxhidmcuecik.supabase.co';
 const supabaseAnonKey = (import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined) || 'sb_publishable_zFNLejwB5eGod9lREqaXlg_uhce60Q_';
 const supabase: SupabaseClient = createClient(supabaseUrl, supabaseAnonKey);
@@ -138,7 +138,7 @@ function readAppRoute(pathname:string):RouteState {
   if(root==='intervention') { const sections:Record<string,RouteState['section']> = {suap:'fiches-suap',divers:'fiches-autre',commandement:'commandement',outils:'tools'}; return {...base,page:'Accueil',intervention:true,section:sections[parts[1]]??'menu',sheetSlug:parts.length>2?parts.slice(2).join('/'):null}; }
   if(root==='fiches') return {...base,page:'Fiches',sheetSlug:parts.length>1?parts.slice(1).join('/'):null};
   if(root==='outils') return {...base,page:'Outils'}; if(root==='quiz') return {...base,page:'Quiz',quizSlug:parts[1]??null};
-  if(root==='favoris') return {...base,page:'Favoris'}; if(root==='membre') return {...base,page:'Membre'}; if(root==='edition') return {...base,page:'Édition'};
+  if(root==='favoris') return {...base,page:'Favoris'}; if(root==='membre') return {...base,page:'Membre'}; if(root==='edition') return {...base,page:'Édition'}; if(root==='signalement') return {...base,page:'Signalement'};
   const legalRoutes:Record<string,LegalPageKey> = {'mentions-legales':'Mentions légales','conditions-utilisation':'Conditions d’utilisation','confidentialite':'Confidentialité','cookies':'Cookies','avertissement-operationnel':'Avertissement opérationnel','donnees-personnelles':'Données personnelles'};
   if(legalRoutes[root]) return {...base,page:legalRoutes[root]};
   return {...base,page:'Accueil'};
@@ -148,7 +148,7 @@ function appPathFor(page:Page,opened:Sheet|null,intervention:boolean,section:Rou
   if(intervention) { const sections:Record<RouteState['section'],string> = {menu:'','fiches-suap':'suap','fiches-autre':'divers',commandement:'commandement',tools:'outils'}; path='/intervention'+(sections[section]?'/'+sections[section]:'')+(interventionSheet?'/'+sheetRouteSlug(interventionSheet):''); }
   else if(opened) path='/fiches/'+sheetRouteSlug(opened);
   else if(page==='Quiz'&&quizCategory) path='/quiz/'+routeSlug(quizCategory);
-  else path=({'Accueil':'/','Fiches':'/fiches','Outils':'/outils','Quiz':'/quiz','Favoris':'/favoris','Membre':'/membre','Édition':'/edition','Mentions légales':'/mentions-legales','Conditions d’utilisation':'/conditions-utilisation','Confidentialité':'/confidentialite','Cookies':'/cookies','Avertissement opérationnel':'/avertissement-operationnel','Données personnelles':'/donnees-personnelles'} as Record<Page,string>)[page];
+  else path=({'Accueil':'/','Fiches':'/fiches','Outils':'/outils','Quiz':'/quiz','Favoris':'/favoris','Membre':'/membre','Édition':'/edition','Mentions légales':'/mentions-legales','Conditions d’utilisation':'/conditions-utilisation','Confidentialité':'/confidentialite','Cookies':'/cookies','Avertissement opérationnel':'/avertissement-operationnel','Données personnelles':'/donnees-personnelles','Signalement':'/signalement'} as Record<Page,string>)[page];
   return `${routeBase}${path}` || '/';
 }
 const initialRoute = readAppRoute(window.location.pathname);
@@ -189,6 +189,13 @@ function App() {
   const [isInstallableDevice,setIsInstallableDevice] = useState(false);
   const [isIosDevice,setIsIosDevice] = useState(false);
   const [query,setQuery] = useState('');
+  const [globalQuery,setGlobalQuery] = useState('');
+  const [globalSearchOpen,setGlobalSearchOpen] = useState(false);
+  const [reportCategory,setReportCategory] = useState('Erreur de contenu');
+  const [reportSubject,setReportSubject] = useState('');
+  const [reportMessage,setReportMessage] = useState('');
+  const [reportFeedback,setReportFeedback] = useState('');
+  const [reportBusy,setReportBusy] = useState(false);
   const [category,setCategory] = useState('TOUT');
   const [sheetMode,setSheetMode] = useState<'Formation'|'Urgence'>('Urgence');
   const [favorites,setFavorites] = useState<string[]>([]);
@@ -199,6 +206,7 @@ function App() {
   const [quizCategory,setQuizCategory] = useState<string|null>(()=>initialRoute.quizSlug?Object.keys(quizSets).find(value=>routeSlug(value)===initialRoute.quizSlug)??null:null);
   const [quizIndex,setQuizIndex] = useState(0);
   const [quizAnswer,setQuizAnswer] = useState<number|null>(null);
+  const [quizFeedback,setQuizFeedback] = useState<boolean|null>(null);
   const [dailyAnswer,setDailyAnswer] = useState<DailyAnswer|null>(null);
   const [totalPoints,setTotalPoints] = useState(0);
   const [dailySelection,setDailySelection] = useState<number|null>(null);
@@ -213,6 +221,8 @@ function App() {
   const [confirmPassword,setConfirmPassword] = useState('');
   const [settingsMessage,setSettingsMessage] = useState('');
   const [settingsBusy,setSettingsBusy] = useState(false);
+  const [deleteConfirmText,setDeleteConfirmText] = useState('');
+  const [deleteBusy,setDeleteBusy] = useState(false);
   const [email,setEmail] = useState('');
   const [password,setPassword] = useState('');
   const [authMessage,setAuthMessage] = useState('');
@@ -285,7 +295,7 @@ function App() {
   const refreshContent = async () => {    if (!supabase) return;
     const [sheetResult,quizResult] = await Promise.all([
       supabase.from('content_sheets').select('*').order('title',{ascending:true}),
-      supabase.from('quiz_questions').select('*').order('sort_order')
+      supabase.from('quiz_questions_public').select('*').order('sort_order')
     ]);
     if (!sheetResult.error && sheetResult.data?.length) {
       setSheets(sheetResult.data.filter((row:any)=>row.kind!=='Révision').map((row:any)=>({...row,body:Array.isArray(row.body)?row.body:[]})) as Sheet[]);
@@ -294,7 +304,7 @@ function App() {
       const grouped:Record<string,QuizQuestion[]> = {};
       for (const row of quizResult.data as any[]) {
         if (!grouped[row.category]) grouped[row.category]=[];
-        grouped[row.category].push({id:row.id,q:row.question,answers:Array.isArray(row.answers)?row.answers:[],correct:Number(row.correct_index),explain:row.explanation??''});
+        grouped[row.category].push({id:row.id,q:row.question,answers:Array.isArray(row.answers)?row.answers:[],explain:row.explanation??''});
       }
       for (const category of Object.keys(grouped)) grouped[category].sort((a,b)=>a.q.localeCompare(b.q,'fr'));
       setQuizSetsState(grouped);
@@ -457,7 +467,7 @@ function App() {
       ]);
       if (!alive) return;
       if (!favResult.error) setFavorites((favResult.data ?? []).map(row=>row.sheet_id));
-      if (!dailyResult.error && dailyResult.data) setDailyAnswer(dailyResult.data as DailyAnswer);
+      if (!dailyResult.error && dailyResult.data) setDailyAnswer({...dailyResult.data,is_correct:Number(dailyResult.data.points)===2} as DailyAnswer);
       else setDailyAnswer(null);
       if (!scoreResult.error) setTotalPoints(Number(scoreResult.data??0));
       setLeaderboards({month:monthBoardResult.error?[]:(monthBoardResult.data??[]) as LeaderboardEntry[],global:globalBoardResult.error?[]:(globalBoardResult.data??[]) as LeaderboardEntry[]});
@@ -478,6 +488,21 @@ function App() {
   const dailyQuestions = useMemo(() => Object.keys(quizSetsState).sort((a,b)=>a.localeCompare(b,'fr')).flatMap(category=>[...(quizSetsState[category]??[])].sort((a,b)=>a.q.localeCompare(b.q,'fr'))),[quizSetsState]);
   const dailyQuestion = dailyQuestions[dailyQuestionIndex(today,dailyQuestions.length)] ?? Object.values(quizSets)[0][0];
   const dailyPoints = dailyAnswer?.points ?? 0;
+  const globalNeedle=globalQuery.trim().toLocaleLowerCase('fr');
+  const globalSheetResults=globalNeedle?sheets.filter(s=>(profile?.role!=='civil'||s.category==='SUAP')&&s.kind!=='Révision'&&`${s.title} ${s.summary} ${s.category}`.toLocaleLowerCase('fr').includes(globalNeedle)).slice(0,5):[];
+  const globalToolCatalog=[
+    {id:'tool-pulse',title:'Compteur de pouls',description:'Mesure du pouls et chronomètre',keywords:'pouls bpm fréquence cardiaque'},
+    {id:'tool-time',title:'Convertisseur de temps',description:'Minutes et secondes',keywords:'temps minute seconde conversion'},
+    {id:'tool-ari',title:'Autonomie ARI',description:'Estimation de l’autonomie respiratoire',keywords:'ari air bouteille pression consommation'},
+    {id:'tool-flood',title:'Volume d’inondation',description:'Estimation du volume d’eau',keywords:'inondation eau volume surface hauteur'},
+    {id:'tool-loss',title:'Pertes de charge',description:'Estimation hydraulique des tuyaux',keywords:'hydraulique tuyau débit pression perte charge'}
+  ];
+  const globalToolResults=globalNeedle?globalToolCatalog.filter(t=>`${t.title} ${t.description} ${t.keywords}`.toLocaleLowerCase('fr').includes(globalNeedle)).slice(0,4):[];
+  const globalQuizResults=globalNeedle?categories.flatMap(category=>(quizSetsState[category]??[]).filter(q=>`${q.q} ${category}`.toLocaleLowerCase('fr').includes(globalNeedle)).map(q=>({id:q.id,category,question:q.q}))).slice(0,4):[];
+  const openGlobalSheet=(sheet:Sheet)=>{setGlobalSearchOpen(false);setGlobalQuery('');openSheet(sheet);};
+  const openGlobalQuiz=(category:string)=>{setGlobalSearchOpen(false);setGlobalQuery('');if(!user){go('Membre');setAuthMessage('Connectez-vous pour accéder aux quiz.');return;}go('Quiz');setQuizCategory(category);setQuizIndex(0);setQuizAnswer(null);setQuizFeedback(null);};
+  const openGlobalTool=(id:string)=>{setGlobalSearchOpen(false);setGlobalQuery('');go('Outils');window.setTimeout(()=>document.getElementById(id)?.scrollIntoView({behavior:'smooth',block:'center'}),80);};
+
   const filtered = useMemo(() => sheets.filter(s =>
     (profile?.role!=='civil' || s.category==='SUAP') &&
     (category==='TOUT' || s.category===category) &&
@@ -495,10 +520,10 @@ function App() {
   };
 
   const go = (p:Page) => {
-    if ((p==='Quiz' || p==='Favoris') && !user) { setPage('Membre'); setAuthMessage('Connectez-vous pour accéder aux quiz et à vos favoris.'); }
+    if ((p==='Quiz' || p==='Favoris' || p==='Signalement') && !user) { setPage('Membre'); setAuthMessage('Connectez-vous pour accéder à cette fonctionnalité.'); }
     else setPage(p);
     setOpened(null); setIntervention(false); setInterventionSheet(null); setInterventionSection('menu');
-    setQuizCategory(null); setMenuOpen(false); setQuery(''); setCategory('TOUT');
+    setQuizCategory(null); setMenuOpen(false); setQuery(''); setCategory('TOUT'); setGlobalSearchOpen(false); setGlobalQuery('');
   };
   const openSheet = (sheet:Sheet) => { setPage('Fiches'); setIntervention(false); setOpened(sheet); setMenuOpen(false); };
   const toggleFav = async (id:string) => {
@@ -582,11 +607,40 @@ function App() {
   const signOut = async () => { if (supabase) await supabase.auth.signOut(); setPage('Accueil'); };
   const saveDailyAnswer = async () => {
     if (!user || !supabase || dailySelection===null || dailyAnswer) return;
-    const points = 1 + (dailySelection===dailyQuestion.correct ? 1 : 0);
-    const row = {user_id:user.id,question_date:today,question_id:dailyQuestion.id,selected_index:dailySelection,points};
-    const {error} = await supabase.from('daily_quiz_answers').insert(row);
-    if (!error) { setDailyAnswer({selected_index:dailySelection,points,question_date:today}); setTotalPoints(current=>current+points); }
-    else setAuthMessage('Impossible d’enregistrer votre réponse. Réessayez ou contactez-nous si le problème persiste.');
+    const {data,error} = await supabase.rpc('submit_daily_quiz_answer',{p_question_id:dailyQuestion.id,p_selected_index:dailySelection,p_question_date:today});
+    if (error) { setAuthMessage(error.message.includes('déjà répondu')?'Vous avez déjà répondu à la question du jour.':'Impossible d’enregistrer votre réponse. Réessayez.'); return; }
+    const result = Array.isArray(data)?data[0]:data;
+    if (!result) { setAuthMessage('La réponse n’a pas pu être confirmée.'); return; }
+    const answer={selected_index:Number(result.selected_index),points:Number(result.points),question_date:result.question_date,is_correct:Boolean(result.is_correct),explanation:result.explanation??dailyQuestion.explain};
+    setDailyAnswer(answer);setTotalPoints(current=>current+answer.points);setDailySelection(null);
+  };
+  const submitQuizAnswer = async (index:number) => {
+    if (!supabase || quizAnswer!==null) return;
+    const {data,error}=await supabase.rpc('check_quiz_answer',{p_question_id:currentQuestion.id,p_selected_index:index});
+    if(error){setAuthMessage('Impossible de vérifier cette réponse. Réessayez.');return;}
+    const result=Array.isArray(data)?data[0]:data;
+    setQuizAnswer(index);setQuizFeedback(Boolean(result?.is_correct));
+  };
+  const submitReport = async (event:FormEvent) => {
+    event.preventDefault();
+    if(!user||!supabase){setReportFeedback('Connectez-vous pour envoyer un signalement.');return;}
+    if(reportSubject.trim().length<3||reportMessage.trim().length<10){setReportFeedback('Ajoutez un sujet et une description suffisamment précise.');return;}
+    setReportBusy(true);setReportFeedback('');
+    const {error}=await supabase.from('user_reports').insert({user_id:user.id,category:reportCategory,subject:reportSubject.trim(),message:reportMessage.trim(),page_path:window.location.pathname});
+    setReportBusy(false);
+    if(error){setReportFeedback(error.message.includes('Limite de signalements')?'Vous avez atteint la limite de signalements. Réessayez dans une heure.':'Envoi impossible. Vérifiez votre connexion puis réessayez.');return;}
+    setReportSubject('');setReportMessage('');setReportFeedback('Votre signalement a bien été transmis à l’équipe BINÔME. Merci.');
+  };
+  const deleteAccount = async () => {
+    if(!user||!supabase||deleteConfirmText!=='SUPPRIMER MON COMPTE')return;
+    if(!window.confirm('Cette action est définitive. Toutes les données liées à votre compte seront supprimées. Continuer ?'))return;
+    setDeleteBusy(true);setSettingsMessage('');
+    const {data,error}=await supabase.functions.invoke('delete-account',{body:{confirmation:'SUPPRIMER MON COMPTE'}});
+    setDeleteBusy(false);
+    if(error||!data?.success){setSettingsMessage(data?.error??error?.message??'La suppression du compte a échoué.');return;}
+    await supabase.auth.signOut({scope:'local'});
+    setUser(null);setProfile(null);setFavorites([]);setDailyAnswer(null);setTotalPoints(0);setDeleteConfirmText('');
+    setAuthMessage('Votre compte BINÔME a été supprimé.');setPage('Membre');
   };
 
   const pulseTap = () => {
@@ -707,10 +761,25 @@ function App() {
     </aside>
     {menuOpen && <button className="sidebar-backdrop" onClick={()=>setMenuOpen(false)} aria-label="Fermer le menu" />}
     <main className="main">
-      <header className="topbar">        <button className="mobile-menu icon-btn" onClick={()=>setMenuOpen(!menuOpen)} aria-label="Ouvrir le menu"><Menu/></button>
+      <header className="topbar">
+        <button className="mobile-menu icon-btn" onClick={()=>setMenuOpen(!menuOpen)} aria-label="Ouvrir le menu"><Menu/></button>
         <button className="crumb" onClick={()=>go('Accueil')} aria-label="Retour à l’accueil"><img src={`${import.meta.env.BASE_URL}binome-icon.svg`} alt=""/> BINÔME <span>/</span> {page.toUpperCase()}</button>
-        <div className="top-actions"><span className={`status ${isOnline?'is-online':'is-offline'}`}><i/> {isOnline?'En ligne':'Hors ligne'}</span><button className="theme-toggle" onClick={()=>setTheme(current=>current==='dark'?'light':'dark')} aria-label={theme==='dark'?'Activer le mode clair':'Activer le mode sombre'} title={theme==='dark'?'Mode clair':'Mode sombre'}>{theme==='dark'?<Sun size={17}/>:<Moon size={17}/>}</button><button className="account-btn" onClick={()=>go('Membre')} aria-label="Espace membre">{user?<UserRound size={17}/>:<LogIn size={17}/>}</button></div>
+        <div className="top-actions">
+          <label className="global-search-box"><Search size={16}/><input aria-label="Recherche globale" value={globalQuery} onFocus={()=>setGlobalSearchOpen(true)} onChange={e=>{setGlobalQuery(e.target.value);setGlobalSearchOpen(true);}} onKeyDown={e=>{if(e.key==='Escape')setGlobalSearchOpen(false);}} placeholder="Rechercher…"/><button type="button" onClick={()=>{setGlobalQuery('');setGlobalSearchOpen(false);}} aria-label="Effacer la recherche"><X size={14}/></button></label>
+          <span className={`status ${isOnline?'is-online':'is-offline'}`}><i/> {isOnline?'En ligne':'Hors ligne'}</span>
+          <button className="theme-toggle" onClick={()=>setTheme(current=>current==='dark'?'light':'dark')} aria-label={theme==='dark'?'Activer le mode clair':'Activer le mode sombre'} title={theme==='dark'?'Mode clair':'Mode sombre'}>{theme==='dark'?<Sun size={17}/>:<Moon size={17}/>}</button>
+          <button className="account-btn" onClick={()=>go('Membre')} aria-label="Espace membre">{user?<UserRound size={17}/>:<LogIn size={17}/>}</button>
+        </div>
       </header>
+      {globalSearchOpen && <div className="global-search-overlay" onMouseDown={()=>setGlobalSearchOpen(false)}><div className="global-search-results" onMouseDown={e=>e.stopPropagation()}>
+        {!globalQuery.trim() ? <p className="global-search-hint">Recherchez une fiche, un outil ou un quiz.</p> : <>
+          {globalSheetResults.length>0&&<div className="global-search-group"><span>FICHES</span>{globalSheetResults.map(sheet=><button key={sheet.id} onClick={()=>openGlobalSheet(sheet)}><BookOpen size={16}/><span><b>{sheet.title}</b><small>{sheet.category} · {sheet.kind==='Formation'?'Formation':'Urgence'}</small></span><ChevronRight size={15}/></button>)}</div>}
+          {globalToolResults.length>0&&<div className="global-search-group"><span>OUTILS</span>{globalToolResults.map(tool=><button key={tool.id} onClick={()=>openGlobalTool(tool.id)}><Wrench size={16}/><span><b>{tool.title}</b><small>{tool.description}</small></span><ChevronRight size={15}/></button>)}</div>}
+          {globalQuizResults.length>0&&<div className="global-search-group"><span>QUIZ</span>{globalQuizResults.map(item=><button key={item.id} onClick={()=>openGlobalQuiz(item.category)}><Target size={16}/><span><b>{item.question}</b><small>{item.category}</small></span><ChevronRight size={15}/></button>)}</div>}
+          {!globalSheetResults.length&&!globalToolResults.length&&!globalQuizResults.length&&<p className="global-search-hint">Aucun résultat pour cette recherche.</p>}
+        </>}
+      </div></div>}
+      
       {isInstallableDevice && !installDismissed && <aside className="install-banner" role="region" aria-label="Installer BINÔME">
         <div className="install-app-icon"><img src={`${import.meta.env.BASE_URL}binome-icon.svg`} alt=""/></div>
         <div className="install-banner-copy"><b>Installer BINÔME</b><span>Ajoutez l’application à votre téléphone pour la retrouver facilement.</span></div>
@@ -786,9 +855,9 @@ function App() {
       {page==='Outils' && <section className="content tools-content">
         <div className="page-heading"><span className="eyebrow">BOÎTE À OUTILS</span><h1>Outils pratiques</h1><p>Des fonctions simples, rapides et lisibles.</p></div>
         <div className="tool-grid">
-          <div className="tool-card pulse-card"><div className="tool-title"><div className="quick-icon red-bg"><HeartPulse/></div><div><b>Compteur de pouls</b><span>Appuyez à chaque battement</span></div></div><div className="pulse-stats"><div className="bpm-display"><strong>{bpm??'—'}</strong><span>BPM estimés</span></div><div className="stopwatch"><Clock3 size={16}/><strong>{(Math.floor(elapsed/60000)).toString().padStart(2,'0')}:{(Math.floor(elapsed/1000)%60).toString().padStart(2,'0')}.{Math.floor((elapsed%1000)/100)}</strong><small>CHRONO</small></div></div><button className="pulse-tap" onClick={pulseTap} disabled={!pulseRunning&&pulseElapsed>0}><Activity size={21}/>{pulseRunning?'BATTEMENT':pulseElapsed>0?'MESURE TERMINÉE':'DÉMARRER'}</button>{pulseRunning&&<button className="pulse-finish" onClick={finishPulse}>FIN <span>ARRÊTER LE CHRONO</span></button>}<div className="tool-foot"><span>{pulse.length} appui(s) enregistré(s)</span><button onClick={resetPulse}>Réinitialiser</button></div></div>
-          <div className="tool-card"><div className="tool-title"><div className="quick-icon"><Gauge/></div><div><b>Convertisseur de temps</b><span>Minutes et secondes</span></div></div><TimeConverter/></div>
-          <div className="tool-card ari-card"><div className="tool-title"><div className="quick-icon red-bg"><Gauge/></div><div><b>Autonomie ARI</b><span>Calcul théorique — loi de Mariotte</span></div></div>
+          <div id="tool-pulse" className="tool-card pulse-card"><div className="tool-title"><div className="quick-icon red-bg"><HeartPulse/></div><div><b>Compteur de pouls</b><span>Appuyez à chaque battement</span></div></div><div className="pulse-stats"><div className="bpm-display"><strong>{bpm??'—'}</strong><span>BPM estimés</span></div><div className="stopwatch"><Clock3 size={16}/><strong>{(Math.floor(elapsed/60000)).toString().padStart(2,'0')}:{(Math.floor(elapsed/1000)%60).toString().padStart(2,'0')}.{Math.floor((elapsed%1000)/100)}</strong><small>CHRONO</small></div></div><button className="pulse-tap" onClick={pulseTap} disabled={!pulseRunning&&pulseElapsed>0}><Activity size={21}/>{pulseRunning?'BATTEMENT':pulseElapsed>0?'MESURE TERMINÉE':'DÉMARRER'}</button>{pulseRunning&&<button className="pulse-finish" onClick={finishPulse}>FIN <span>ARRÊTER LE CHRONO</span></button>}<div className="tool-foot"><span>{pulse.length} appui(s) enregistré(s)</span><button onClick={resetPulse}>Réinitialiser</button></div></div>
+          <div id="tool-time" className="tool-card"><div className="tool-title"><div className="quick-icon"><Gauge/></div><div><b>Convertisseur de temps</b><span>Minutes et secondes</span></div></div><TimeConverter/></div>
+          <div id="tool-ari" className="tool-card ari-card"><div className="tool-title"><div className="quick-icon red-bg"><Gauge/></div><div><b>Autonomie ARI</b><span>Calcul théorique — loi de Mariotte</span></div></div>
             <div className="ari-inputs">
               <label>Volume bouteille (L)<input type="number" min="0" step="0.1" value={ariBottleVolume} onChange={e=>setAriBottleVolume(e.target.value)}/></label>
               <label>Pression actuelle (bar)<input type="number" min="0" value={ariPressure} onChange={e=>setAriPressure(e.target.value)}/></label>
@@ -798,8 +867,8 @@ function App() {
             <div className="ari-results"><div><span>Air théorique total</span><b>{ariUsableAir.toFixed(0)} L</b></div><div className="ari-total"><span>Temps restant (réserve comprise)</span><strong>{ariFlow>0?ariMinutes+" min "+String(ariSeconds).padStart(2,'0')+" s":"—"}</strong></div></div>
             <p className="ari-note">Calcul : volume bouteille × pression actuelle ÷ consommation. Le temps affiché est réserve comprise. Valeurs initiales : bouteille 6 L, pression 300 bar et consommation 65 L/min. Ce débit n’est pas une valeur garantie : la consommation réelle varie fortement avec l’effort, le stress, la condition physique et les conditions d’intervention. Respectez les alarmes, les consignes de sécurité et les procédures de votre SDIS ; ce calcul ne remplace jamais la gestion opérationnelle de l’autonomie.</p>
           </div>
-          <div className="tool-card"><div className="tool-title"><div className="quick-icon red-bg"><Wrench/></div><div><b>Volume d’inondation</b><span>Estimation du volume d’eau présent</span></div></div><div className="loss-inputs"><label>Surface concernée (m²)<input type="number" min="0" step="0.1" value={floodArea} onChange={e=>setFloodArea(e.target.value)}/></label><label>Hauteur d’eau moyenne (cm)<input type="number" min="0" step="1" value={floodDepth} onChange={e=>setFloodDepth(e.target.value)}/></label></div><div className="loss-results"><div><span>Volume estimé</span><strong>{floodVolumeM3.toFixed(2)} m³</strong></div><div className="loss-total"><span>Soit environ</span><strong>{Math.round(floodVolumeLitres).toLocaleString('fr-FR')} litres</strong></div></div><p className="loss-note">Calcul : surface au sol × hauteur moyenne d’eau. Pour une zone irrégulière, découpez-la en plusieurs surfaces simples et additionnez les volumes. Résultat indicatif, hors variations de niveau et volumes occupés par les objets.</p></div>
-          <div className="tool-card loss-card"><div className="tool-title"><div className="quick-icon"><Flame/></div><div><b>Pertes de charge</b><span>Estimation hydraulique des tuyaux</span></div></div>
+          <div id="tool-flood" className="tool-card"><div className="tool-title"><div className="quick-icon red-bg"><Wrench/></div><div><b>Volume d’inondation</b><span>Estimation du volume d’eau présent</span></div></div><div className="loss-inputs"><label>Surface concernée (m²)<input type="number" min="0" step="0.1" value={floodArea} onChange={e=>setFloodArea(e.target.value)}/></label><label>Hauteur d’eau moyenne (cm)<input type="number" min="0" step="1" value={floodDepth} onChange={e=>setFloodDepth(e.target.value)}/></label></div><div className="loss-results"><div><span>Volume estimé</span><strong>{floodVolumeM3.toFixed(2)} m³</strong></div><div className="loss-total"><span>Soit environ</span><strong>{Math.round(floodVolumeLitres).toLocaleString('fr-FR')} litres</strong></div></div><p className="loss-note">Calcul : surface au sol × hauteur moyenne d’eau. Pour une zone irrégulière, découpez-la en plusieurs surfaces simples et additionnez les volumes. Résultat indicatif, hors variations de niveau et volumes occupés par les objets.</p></div>
+          <div id="tool-loss" className="tool-card loss-card"><div className="tool-title"><div className="quick-icon"><Flame/></div><div><b>Pertes de charge</b><span>Estimation hydraulique des tuyaux</span></div></div>
             <div className="loss-inputs"><label>Diamètre du tuyau<select value={diameter} onChange={e=>{setDiameter(e.target.value);setFlow(String(nominalLoss[e.target.value].flow));}}><option value="45">Ø 45 mm</option><option value="70">Ø 70 mm</option><option value="110">Ø 110 mm</option></select></label><label>Débit (L/min)<input type="number" min="0" value={flow} onChange={e=>setFlow(e.target.value)}/></label><label>Longueur (m)<input type="number" min="0" value={length} onChange={e=>setLength(e.target.value)}/></label><label>Dénivelé (m) <small>(+ montée / − descente)</small><input type="number" value={elevation} onChange={e=>setElevation(e.target.value)}/></label></div>
             <div className="loss-results"><div><span>Perte par frottement</span><b>{frictionLoss.toFixed(2)} bar</b></div><div><span>Correction dénivelé</span><b>{elevationCorrection>=0?'+':''}{elevationCorrection.toFixed(2)} bar</b></div><div className="loss-total"><span>À ajouter à la pression de lance</span><strong>{totalAdditional.toFixed(2)} bar</strong></div></div>
             <p className="loss-note">Repères : Ø45 = 1,50 bar/100 m à 250 L/min ; Ø70 = 0,55 à 500 L/min ; Ø110 = 0,28 à 1 000 L/min. Estimation pédagogique hors pertes des raccords, divisions et accessoires. Vérifiez les données de vos tuyaux et les consignes de votre SDIS.</p>
@@ -811,8 +880,8 @@ function App() {
         <div className="page-heading"><span className="eyebrow">ENTRAÎNEMENT</span><h1>Le quiz BINÔME</h1><p>Une question quotidienne, puis entraînez-vous par spécialité.</p></div>
         <div className="daily-card"><div className="daily-head"><div><span className="eyebrow red">QUESTION DU JOUR</span><h2>{new Date().toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long'})}</h2></div><div className="daily-points"><strong>{totalPoints}</strong><span>POINTS CUMULÉS</span><small>Aujourd’hui : {dailyPoints}/2</small></div></div>
           <span className="quiz-pill">{dailyQuestion.id.split('-')[0].toUpperCase()}</span><h3>{dailyQuestion.q}</h3>
-          <div className="answers">{dailyQuestion.answers.map((a,i)=><button key={i} disabled={!!dailyAnswer} className={`answer ${dailyAnswer?.selected_index===i?'chosen':''} ${dailyAnswer&&i===dailyQuestion.correct?'correct':''}`} onClick={()=>setDailySelection(i)}><span>{String.fromCharCode(65+i)}</span>{a}{dailyAnswer&&i===dailyQuestion.correct&&<Check size={18}/>}</button>)}</div>
-          {dailyAnswer ? <div className={`explanation ${dailyAnswer.points===2?'good':''}`}><b>{dailyAnswer.points===2?'Bonne réponse · 2 points':'Réponse enregistrée · 1 point'}</b><p>{dailyQuestion.explain}</p></div> : <button className="primary-btn wide" disabled={dailySelection===null} onClick={()=>void saveDailyAnswer()}>Valider ma réponse <ArrowRight size={17}/></button>}
+          <div className="answers">{dailyQuestion.answers.map((a,i)=><button key={i} disabled={!!dailyAnswer} className={`answer ${dailyAnswer?.selected_index===i?'chosen':''} ${dailyAnswer?.is_correct&&dailyAnswer.selected_index===i?'correct':''}`} onClick={()=>setDailySelection(i)}><span>{String.fromCharCode(65+i)}</span>{a}{dailyAnswer?.is_correct&&dailyAnswer.selected_index===i&&<Check size={18}/>}</button>)}</div>
+          {dailyAnswer ? <div className={`explanation ${dailyAnswer.is_correct?'good':''}`}><b>{dailyAnswer.is_correct?'Bonne réponse · 2 points':'Réponse enregistrée · 1 point'}</b><p>{dailyAnswer.explanation||dailyQuestion.explain}</p></div> : <button className="primary-btn wide" disabled={dailySelection===null} onClick={()=>void saveDailyAnswer()}>Valider ma réponse <ArrowRight size={17}/></button>}
           <p className="points-rule">Barème : 1 point pour une réponse envoyée + 1 point si elle est correcte. Aucune réponse = 0 point. Une seule tentative par jour.</p>
         </div>
         <div className="leaderboard-section">
@@ -827,8 +896,14 @@ function App() {
           <p className="points-rule">Classement des membres uniquement : les comptes Admin n’y participent pas.</p>
         </div>
         <div className="section-title"><div><span className="eyebrow">À VOUS DE JOUER</span><h2>Choisir un quiz</h2></div></div>
-        {!quizCategory ? <div className="category-grid">{categories.map((c,i)=><button className="category-card" key={c} onClick={()=>{setQuizCategory(c);setQuizIndex(0);setQuizAnswer(null);}}><span className="category-number">{String(i+1).padStart(2,'0')}</span><b>{c}</b><small>{quizSetsState[c].length} questions · entraînement</small><ArrowRight/></button>)}</div> : <div className="quiz-card"><button className="back-link" onClick={()=>{setQuizCategory(null);setQuizAnswer(null);}}>← Tous les quiz</button><div className="quiz-top"><span>{quizCategory}</span><span className="quiz-pill">QUESTION {quizIndex+1}</span></div><h2>{currentQuestion.q}</h2><div className="answers">{currentQuestion.answers.map((a,i)=><button key={i} disabled={quizAnswer!==null} className={`answer ${quizAnswer===i?'chosen':''} ${quizAnswer!==null&&i===currentQuestion.correct?'correct':''}`} onClick={()=>setQuizAnswer(i)}><span>{String.fromCharCode(65+i)}</span>{a}{quizAnswer!==null&&i===currentQuestion.correct&&<Check size={18}/>}</button>)}</div>{quizAnswer!==null&&<div className={`explanation ${quizAnswer===currentQuestion.correct?'good':''}`}><b>{quizAnswer===currentQuestion.correct?'Bonne réponse':'À revoir'}</b><p>{currentQuestion.explain}</p></div>}<button className="primary-btn wide" disabled={quizAnswer===null} onClick={()=>{setQuizIndex(i=>(i+1)%selectedQuiz.length);setQuizAnswer(null);}}>Question suivante <ArrowRight size={17}/></button></div>}
+        {!quizCategory ? <div className="category-grid">{categories.map((c,i)=><button className="category-card" key={c} onClick={()=>{setQuizCategory(c);setQuizIndex(0);setQuizAnswer(null);setQuizFeedback(null);}}><span className="category-number">{String(i+1).padStart(2,'0')}</span><b>{c}</b><small>{quizSetsState[c].length} questions · entraînement</small><ArrowRight/></button>)}</div> : <div className="quiz-card"><button className="back-link" onClick={()=>{setQuizCategory(null);setQuizAnswer(null);}}>← Tous les quiz</button><div className="quiz-top"><span>{quizCategory}</span><span className="quiz-pill">QUESTION {quizIndex+1}</span></div><h2>{currentQuestion.q}</h2><div className="answers">{currentQuestion.answers.map((a,i)=><button key={i} disabled={quizAnswer!==null} className={`answer ${quizAnswer===i?'chosen':''} ${quizAnswer===i&&quizFeedback===true?'correct':''} ${quizAnswer===i&&quizFeedback===false?'incorrect':''}`} onClick={()=>void submitQuizAnswer(i)}><span>{String.fromCharCode(65+i)}</span>{a}{quizAnswer===i&&quizFeedback===true&&<Check size={18}/>}</button>)}</div>{quizAnswer!==null&&<div className={`explanation ${quizFeedback?'good':''}`}><b>{quizFeedback?'Bonne réponse':'À revoir'}</b><p>{currentQuestion.explain}</p></div>}<button className="primary-btn wide" disabled={quizAnswer===null} onClick={()=>{setQuizIndex(i=>(i+1)%selectedQuiz.length);setQuizAnswer(null);setQuizFeedback(null);}}>Question suivante <ArrowRight size={17}/></button></div>}
         <div className="notice"><Info size={18}/><p>Questions pédagogiques. Elles ne remplacent pas les référentiels en vigueur, les formations ni les procédures de votre SDIS.</p></div>
+      </section>}
+      {page==='Signalement' && <section className="content report-content"><div className="page-heading"><span className="eyebrow">AIDE & AMÉLIORATION</span><h1>Signaler un problème</h1><p>Une erreur dans une fiche, un bug ou une idée d’amélioration ? Transmettez-nous les détails.</p></div>
+        {user?<form className="report-form" onSubmit={submitReport}><label>Type de signalement<select value={reportCategory} onChange={e=>setReportCategory(e.target.value)}><option>Erreur de contenu</option><option>Problème technique</option><option>Suggestion</option><option>Sécurité</option><option>Autre</option></select></label><label>Sujet<input required minLength={3} maxLength={120} value={reportSubject} onChange={e=>setReportSubject(e.target.value)} placeholder="Ex. : Une erreur dans la fiche hémorragie"/></label><label>Description<textarea required minLength={10} maxLength={3000} rows={7} value={reportMessage} onChange={e=>setReportMessage(e.target.value)} placeholder="Décrivez le problème, ce que vous avez fait et ce que vous attendiez…"/></label><p className="report-context">Page concernée : {window.location.pathname}</p><button className="primary-btn wide" disabled={reportBusy}>{reportBusy?'Envoi…':'Envoyer le signalement'} <ArrowRight size={16}/></button>{reportFeedback&&<p className="auth-message">{reportFeedback}</p>}</form>:<div className="member-card"><h2>Connexion nécessaire</h2><p>Connectez-vous pour envoyer un signalement et permettre à l’équipe de vous recontacter si besoin.</p><button className="primary-btn" onClick={()=>go('Membre')}>Accéder à la connexion</button></div>}
+      </section>}
+      {page==='Signalement' && <section className="content report-content"><div className="page-heading"><span className="eyebrow">AIDE & AMÉLIORATION</span><h1>Signaler un problème</h1><p>Une erreur dans une fiche, un bug ou une idée d’amélioration ? Transmettez-nous les détails.</p></div>
+        {user?<form className="report-form" onSubmit={submitReport}><label>Type de signalement<select value={reportCategory} onChange={e=>setReportCategory(e.target.value)}><option>Erreur de contenu</option><option>Problème technique</option><option>Suggestion</option><option>Sécurité</option><option>Autre</option></select></label><label>Sujet<input required minLength={3} maxLength={120} value={reportSubject} onChange={e=>setReportSubject(e.target.value)} placeholder="Ex. : Une erreur dans une fiche"/></label><label>Description<textarea required minLength={10} maxLength={3000} rows={7} value={reportMessage} onChange={e=>setReportMessage(e.target.value)} placeholder="Décrivez le problème, ce que vous avez fait et ce que vous attendiez…"/></label><p className="report-context">Page concernée : {window.location.pathname}</p><button className="primary-btn wide" disabled={reportBusy}>{reportBusy?'Envoi…':'Envoyer le signalement'} <ArrowRight size={16}/></button>{reportFeedback&&<p className="auth-message">{reportFeedback}</p>}</form>:<div className="member-card"><h2>Connexion nécessaire</h2><p>Connectez-vous pour envoyer un signalement.</p><button className="primary-btn" onClick={()=>go('Membre')}>Accéder à la connexion</button></div>}
       </section>}
       {page==='Membre' && <section className="content member-content">
         <div className="page-heading"><span className="eyebrow">ESPACE PERSONNEL</span><h1>{user?'Bienvenue dans BINÔME':'Espace membre'}</h1><p>Un compte gratuit pour retrouver vos favoris et participer aux quiz.</p></div>
@@ -856,6 +931,9 @@ function App() {
               <button className="primary-btn wide" disabled={settingsBusy}><LockKeyhole size={16}/> Modifier mon mot de passe</button>
             </form>
             {settingsMessage&&<p className="auth-message">{settingsMessage}</p>}
+            <div className="settings-divider"></div>
+            <div className="settings-heading"><div className="member-icon"><Shield/></div><div><h2>Suppression du compte</h2><p>Cette action supprime définitivement votre compte et ses données personnelles.</p></div></div>
+            <div className="account-delete-zone"><p>Vos favoris, réponses aux quiz et points seront supprimés. Les signalements encore nécessaires au suivi pourront être conservés sous forme anonymisée.</p><label>Pour confirmer, saisissez <b>SUPPRIMER MON COMPTE</b><input value={deleteConfirmText} onChange={e=>setDeleteConfirmText(e.target.value)} placeholder="SUPPRIMER MON COMPTE" autoComplete="off"/></label><button type="button" className="danger-btn" disabled={deleteBusy||deleteConfirmText!=='SUPPRIMER MON COMPTE'} onClick={()=>void deleteAccount()}>{deleteBusy?'Suppression en cours…':'Supprimer définitivement mon compte'}</button></div>
           </div>}
         </div> : <form className="member-card auth-form" onSubmit={submitAuth}>
           <div className="member-icon"><UserRound/></div><h2>{authMode==='login'?'Connexion':'Créer un compte'}</h2><p>Accès gratuit à vos quiz et favoris.</p>
@@ -872,7 +950,7 @@ function App() {
         {authMessage&&!supabase&&<p className="auth-message">{authMessage}</p>}
       </section>}
       </>}
-      <footer className="app-footer"><span>© 2027 BINÔME · Projet indépendant, non affilié à un SDIS.</span><nav aria-label="Informations juridiques"><button onClick={()=>go('Mentions légales')}>Mentions légales</button><button onClick={()=>go('Conditions d’utilisation')}>Conditions d’utilisation</button><button onClick={()=>go('Confidentialité')}>Confidentialité</button><button onClick={()=>go('Cookies')}>Cookies</button><button onClick={()=>go('Avertissement opérationnel')}>Avertissement opérationnel</button><button onClick={()=>go('Données personnelles')}>Données personnelles</button></nav></footer>
+      <footer className="app-footer"><span>© 2027 BINÔME · Projet indépendant, non affilié à un SDIS.</span><nav aria-label="Informations juridiques"><button onClick={()=>go('Mentions légales')}>Mentions légales</button><button onClick={()=>go('Conditions d’utilisation')}>Conditions d’utilisation</button><button onClick={()=>go('Confidentialité')}>Confidentialité</button><button onClick={()=>go('Cookies')}>Cookies</button><button onClick={()=>go('Avertissement opérationnel')}>Avertissement opérationnel</button><button onClick={()=>go('Données personnelles')}>Données personnelles</button><button onClick={()=>go('Signalement')}>Signaler un problème</button></nav></footer>
     </main>
   </div>;
 }
