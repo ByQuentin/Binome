@@ -1,5 +1,5 @@
 const BASE = new URL('./', self.location).pathname;
-const CACHE = 'binome-shell-v2';
+const CACHE = 'binome-shell-v3';
 const CORE = [
   BASE,
   `${BASE}index.html`,
@@ -26,16 +26,18 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(event.request.url);
   if (url.origin !== self.location.origin || !url.pathname.startsWith(BASE)) return;
 
+  // Network-first prevents an old JS/CSS bundle from surviving a new deployment.
   event.respondWith(
-    caches.match(event.request).then((cached) => {
-      if (cached) return cached;
-      return fetch(event.request).then((response) => {
-        if (response.ok) {
-          const copy = response.clone();
-          caches.open(CACHE).then((cache) => cache.put(event.request, copy));
-        }
-        return response;
-      }).catch(() => caches.match(`${BASE}index.html`));
-    })
+    fetch(event.request).then((response) => {
+      if (response.ok) {
+        const copy = response.clone();
+        caches.open(CACHE).then((cache) => cache.put(event.request, copy));
+      }
+      return response;
+    }).catch(() =>
+      caches.match(event.request).then((cached) =>
+        cached || caches.match(`${BASE}index.html`)
+      )
+    )
   );
 });
