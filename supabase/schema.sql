@@ -3,7 +3,10 @@
 
 begin;
 
-do $$
+create schema if not exists private;
+revoke all on schema private from public, anon, authenticated;
+
+do $
 begin
   create type public.app_role as enum ('admin', 'editeur', 'vip', 'pompier', 'association', 'civil');
 exception
@@ -24,7 +27,7 @@ create table if not exists public.profiles (
 alter table public.profiles enable row level security;
 revoke all on table public.profiles from anon, authenticated, public;
 grant select on table public.profiles to authenticated;
-grant update (display_name, organization_name) on table public.profiles to authenticated;
+grant update (display_name, organization_name, role) on table public.profiles to authenticated;
 revoke all on type public.app_role from anon, public;
 grant usage on type public.app_role to authenticated;
 
@@ -39,7 +42,7 @@ on public.profiles for update to authenticated
 using ((select auth.uid()) = id)
 with check ((select auth.uid()) = id);
 
-create or replace function public.handle_new_user_profile()
+create or replace function private.handle_new_user_profile()
 returns trigger
 language plpgsql
 security definer
@@ -60,11 +63,15 @@ begin
   insert into public.profiles (id, display_name, role, organization_name)
   values (
     new.id,
-    nullif(left(coalesce(new.raw_user_meta_data ->> 'display_name', ''), 80), ''),
-    safe_role,
+    nullif(left(requested_name, 80), ''),
     case
-      when safe_role = 'association'
-      then nullif(left(coalesce(new.raw_user_meta_data ->> 'organization_name', ''), 120), '')
+      when safe_role = 'association' and nullif(btrim(coalesce(new.raw_user_meta_data ->> 'organization_name', '')), '') is null
+      then 'civil'::public.app_role
+      else safe_role
+    end,
+    case
+      when safe_role = 'association' and nullif(btrim(coalesce(new.raw_user_meta_data ->> 'organization_name', '')), '') is not null
+      then nullif(left(btrim(new.raw_user_meta_data ->> 'organization_name'), 120), '')
       else null
     end
   );
@@ -73,11 +80,44 @@ begin
 end;
 $$;
 
-revoke execute on function public.handle_new_user_profile() from public, anon, authenticated;
+revoke execute on function private.handle_new_user_profile() from public, anon, authenticated;
 drop trigger if exists on_auth_user_created_create_profile on auth.users;
 create trigger on_auth_user_created_create_profile
 after insert on auth.users
-for each row execute function public.handle_new_user_profile();
+for each row execute function private.handle_new_user_profile();
+
+
+create or replace function private.protect_profile_updates()
+returns trigger
+language plpgsql
+set search_path = ''
+as $
+begin
+  if auth.uid() is not null then
+    if auth.uid() <> old.id then
+      raise exception 'You can only update your own profile';
+    end if;
+    if old.role in ('admin', 'editeur', 'vip') and new.role <> old.role then
+      raise exception 'Privileged roles can only be changed by an administrator';
+    end if;
+    if new.role not in ('pompier', 'association', 'civil') and new.role <> old.role then
+      raise exception 'You cannot assign a privileged role to yourself';
+    end if;
+  end if;
+  if new.role = 'association' and nullif(btrim(coalesce(new.organization_name, '')), '') is null then
+    raise exception 'Association name is required for the Association profile';
+  end if;
+  if new.role <> 'association' then
+    new.organization_name := null;
+  end if;
+  return new;
+end;
+$;
+revoke execute on function private.protect_profile_updates() from public, anon, authenticated;
+drop trigger if exists protect_profile_updates on public.profiles;
+create trigger protect_profile_updates
+before update of role, organization_name on public.profiles
+for each row execute function private.protect_profile_updates();
 
 create table if not exists public.user_favorites (
   user_id uuid not null references auth.users(id) on delete cascade,
