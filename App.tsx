@@ -79,7 +79,7 @@ const nav: {label:Page; icon:any}[] = [
 const nominalLoss: Record<string, {flow:number; loss:number}> = {
   '45': {flow:250,loss:1.5}, '70': {flow:500,loss:0.55}, '110': {flow:1000,loss:0.28}
 };
-const APP_VERSION = '0.12.0';
+const APP_VERSION = '0.12.1';
 const supabaseUrl = (import.meta.env.VITE_SUPABASE_URL as string | undefined) || 'https://jmljypcvhxhidmcuecik.supabase.co';
 const supabaseAnonKey = (import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined) || 'sb_publishable_zFNLejwB5eGod9lREqaXlg_uhce60Q_';
 const supabase: SupabaseClient = createClient(supabaseUrl, supabaseAnonKey);
@@ -199,7 +199,7 @@ function App() {
 
   const refreshContent = async () => {    if (!supabase) return;
     const [sheetResult,quizResult] = await Promise.all([
-      supabase.from('content_sheets').select('*').order('sort_order').order('title'),
+      supabase.from('content_sheets').select('*').order('title',{ascending:true}),
       supabase.from('quiz_questions').select('*').order('sort_order')
     ]);
     if (!sheetResult.error && sheetResult.data?.length) {
@@ -343,7 +343,7 @@ function App() {
     (page!=='Fiches' || s.kind===sheetMode) &&
     (page!=='Favoris' || favorites.includes(s.id)) &&
     `${s.title} ${s.summary} ${s.category}`.toLowerCase().includes(query.toLowerCase())
-  ),[sheets,category,query,page,favorites,sheetMode]);
+  ).sort((a,b)=>a.title.localeCompare(b.title,'fr')),[sheets,category,query,page,favorites,sheetMode]);
 
   const go = (p:Page) => {
     if ((p==='Quiz' || p==='Favoris') && !user) { setPage('Membre'); setAuthMessage('Connectez-vous pour accéder aux quiz et à vos favoris.'); }
@@ -711,7 +711,7 @@ function App() {
 }
 
 function SheetRow({sheet,onOpen,saved,onSave,canSave}:{sheet:Sheet;onOpen:(s:Sheet)=>void;saved:boolean;onSave:(id:string)=>void;canSave:boolean}) {
-  return <div className="sheet-row"><button className="sheet-main" onClick={()=>onOpen(sheet)}><div className="sheet-icon"><BookOpen size={19}/></div><div className="sheet-info"><span>{sheet.category} · {sheet.tag}</span><b>{sheet.title}</b><small>{sheet.summary}</small></div><ChevronRight size={18}/></button>{canSave&&<button className="row-save" onClick={()=>void onSave(sheet.id)} aria-label="Ajouter aux favoris">{saved?<BookmarkCheck size={18}/>:<Bookmark size={18}/>}</button>}</div>;
+  return <div className="sheet-row"><button className="sheet-main" onClick={()=>onOpen(sheet)}><div className="sheet-icon"><BookOpen size={19}/></div><div className="sheet-info"><span>{sheet.category}</span><b>{sheet.title}</b><small>{sheet.summary}</small></div><ChevronRight size={18}/></button>{canSave&&<button className="row-save" onClick={()=>void onSave(sheet.id)} aria-label="Ajouter aux favoris">{saved?<BookmarkCheck size={18}/>:<Bookmark size={18}/>}</button>}</div>;
 }
 function TimeConverter(){
   const [minutes,setMinutes]=useState(''); const [seconds,setSeconds]=useState('');
