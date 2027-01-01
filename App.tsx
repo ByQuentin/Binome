@@ -232,10 +232,12 @@ function App() {
     event.preventDefault();
     if (!user || !supabase || !profile) return;
     setSettingsBusy(true); setSettingsMessage('');
+    const privileged = profile.role==='admin' || profile.role==='editeur' || profile.role==='vip';
+    const nextRole = privileged ? profile.role : profileRole;
     const {data,error} = await supabase.from('profiles').update({
       display_name:profileName.trim() || null,
-      role:profileRole,
-      organization_name:profileRole==='association' ? profileOrganization.trim() || null : null
+      role:nextRole,
+      organization_name:nextRole==='association' ? profileOrganization.trim() || null : null
     }).eq('id',user.id).select('display_name,role,organization_name').single();
     setSettingsBusy(false);
     if (error) setSettingsMessage(error.message);
@@ -388,7 +390,7 @@ function App() {
               {profile.role==='admin'||profile.role==='editeur'||profile.role==='vip'
                 ? <div className="privileged-role"><Shield size={17}/><span>Statut : <b>{roleLabels[profile.role]}</b><small>Ce statut est attribué par l’administration.</small></span></div>
                 : <label>Mon statut<select value={profileRole} onChange={e=>setProfileRole(e.target.value as 'pompier'|'association'|'civil')}><option value="pompier">Pompier</option><option value="association">Association</option><option value="civil">Civil</option></select></label>}
-              {profileRole==='association'&&profile.role!=='admin'&&profile.role!=='editeur'&&profile.role!=='vip'&&<label>Nom de l’association<input value={profileOrganization} maxLength={120} onChange={e=>setProfileOrganization(e.target.value)} placeholder="Nom de votre association"/></label>}
+              {profileRole==='association'&&profile.role!=='admin'&&profile.role!=='editeur'&&profile.role!=='vip'&&<label>Nom de l’association<input required value={profileOrganization} maxLength={120} onChange={e=>setProfileOrganization(e.target.value)} placeholder="Nom de votre association"/></label>}
               <button className="primary-btn wide" disabled={settingsBusy}><Save size={16}/> Enregistrer mon profil</button>
             </form>
             <div className="settings-divider"></div>
