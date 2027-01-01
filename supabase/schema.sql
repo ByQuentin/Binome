@@ -202,7 +202,8 @@ create table if not exists public.quiz_questions (
   answers jsonb not null check (jsonb_typeof(answers)='array' and jsonb_array_length(answers)>=2),
   correct_index smallint not null check (correct_index>=0), explanation text not null default '',
   sort_order integer not null default 0, updated_at timestamptz not null default now(),
-  updated_by uuid references auth.users(id) on delete set null
+  updated_by uuid references auth.users(id) on delete set null,
+  constraint quiz_questions_correct_index_valid check (correct_index < jsonb_array_length(answers))
 );
 
 create or replace function private.is_admin()
