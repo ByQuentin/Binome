@@ -80,6 +80,8 @@ function App() {
   const [authMessage,setAuthMessage] = useState('');
   const [authBusy,setAuthBusy] = useState(false);
   const [intervention,setIntervention] = useState(false);
+  const [interventionSection,setInterventionSection] = useState<'menu'|'fiches'|'tools'>('menu');
+  const [interventionSheet,setInterventionSheet] = useState<Sheet|null>(null);
   const [menuOpen,setMenuOpen] = useState(false);
   const [pulse,setPulse] = useState<number[]>([]);
   const [pulseStarted,setPulseStarted] = useState<number|null>(null);
@@ -199,11 +201,20 @@ function App() {
   const currentQuestion = selectedQuiz[quizIndex % Math.max(1,selectedQuiz.length)];
 
   if (intervention) return <div className="intervention-shell">
-    <header className="intervention-header"><div className="intervention-brand"><img src={\`\${import.meta.env.BASE_URL}binome-icon.svg\`} alt="BINÔME"/><b>BINÔME</b></div><span>MODE INTERVENTION</span><button onClick={()=>setIntervention(false)}>QUITTER</button></header>
-    <main className="intervention-content"><div className="intervention-intro"><span>ACCÈS RAPIDE</span><h1>De quoi avez-vous besoin ?</h1></div>
-      <button className="intervention-action" onClick={()=>{setIntervention(false);setPage('Fiches');}}><BookOpen/><span><b>Fiches mémo</b><small>Consulter les repères</small></span><ChevronRight/></button>
-      <button className="intervention-action" onClick={()=>{setIntervention(false);setPage('Outils');}}><Wrench/><span><b>Outils</b><small>Pouls et pertes de charge</small></span><ChevronRight/></button>
-      <p className="intervention-warning">Mode simplifié : les fiches restent des aides-mémoires généraux et ne remplacent jamais les protocoles et ordres de votre SDIS.</p>
+    <header className="intervention-header"><div className="intervention-brand"><img src={\`\${import.meta.env.BASE_URL}binome-icon.svg\`} alt="BINÔME"/><b>BINÔME</b></div><span>MODE INTERVENTION</span><button onClick={()=>{if(interventionSection==='menu'){setIntervention(false);setInterventionSheet(null);}else{setInterventionSection('menu');setInterventionSheet(null);setQuery('');}}}>{interventionSection==='menu'?'QUITTER':'ACCUEIL'}</button></header>
+    <main className="intervention-content">
+      {interventionSection==='menu'&&<><div className="intervention-intro"><span>ACCÈS RAPIDE</span><h1>De quoi avez-vous besoin ?</h1></div>
+        <button className="intervention-action" onClick={()=>setInterventionSection('fiches')}><BookOpen/><span><b>Fiches mémo</b><small>Consulter les repères</small></span><ChevronRight/></button>
+        <button className="intervention-action" onClick={()=>setInterventionSection('tools')}><Wrench/><span><b>Outils</b><small>Pouls et pertes de charge</small></span><ChevronRight/></button>
+        <p className="intervention-warning">Mode simplifié : les fiches restent des aides-mémoires généraux et ne remplacent jamais les protocoles et ordres de votre SDIS.</p>
+      </>}
+      {interventionSection==='fiches'&&<section className="intervention-section"><div className="intervention-intro"><span>FICHES MÉMO</span><h1>{interventionSheet?interventionSheet.title:'Trouver une fiche'}</h1></div>
+        {interventionSheet ? <><button className="intervention-back" onClick={()=>setInterventionSheet(null)}>← Retour aux fiches</button><p className="intervention-sheet-summary">{interventionSheet.summary}</p><ol className="intervention-sheet-body">{interventionSheet.body.map((line,i)=><li key={i}>{line}</li>)}</ol></> : <><input className="intervention-search" value={query} onChange={e=>setQuery(e.target.value)} placeholder="Rechercher une fiche…"/><div className="intervention-sheet-list">{sheets.filter(s=>\`\${s.title} \${s.summary} \${s.category}\`.toLowerCase().includes(query.toLowerCase())).map(s=><button key={s.id} onClick={()=>setInterventionSheet(s)}><span><small>{s.category}</small><b>{s.title}</b></span><ChevronRight/></button>)}</div></>}
+      </section>}
+      {interventionSection==='tools'&&<section className="intervention-section"><div className="intervention-intro"><span>OUTILS RAPIDES</span><h1>Outils d’intervention</h1></div>
+        <div className="intervention-tool-card"><div className="intervention-tool-heading"><HeartPulse/><b>Compteur de pouls</b></div><div className="intervention-tool-stats"><strong>{bpm??'—'} <small>BPM</small></strong><span>{(Math.floor(elapsed/60000)).toString().padStart(2,'0')}:{(Math.floor(elapsed/1000)%60).toString().padStart(2,'0')}.{Math.floor((elapsed%1000)/100)} <small>CHRONO</small></span></div><button className="intervention-tap" onClick={pulseTap} disabled={!pulseRunning&&pulseElapsed>0}>{pulseRunning?'BATTEMENT':pulseElapsed>0?'MESURE TERMINÉE':'DÉMARRER'}</button>{pulseRunning&&<button className="intervention-finish" onClick={finishPulse}>FIN — ARRÊTER LE CHRONO</button>}<button className="intervention-reset" onClick={resetPulse}>Réinitialiser la mesure</button></div>
+        <div className="intervention-tool-card"><div className="intervention-tool-heading"><Flame/><b>Pertes de charge</b></div><div className="intervention-tool-fields"><label>Diamètre<select value={diameter} onChange={e=>{setDiameter(e.target.value);setFlow(String(nominalLoss[e.target.value].flow));}}><option value="45">45 mm</option><option value="70">70 mm</option><option value="110">110 mm</option></select></label><label>Débit (L/min)<input type="number" min="0" value={flow} onChange={e=>setFlow(e.target.value)}/></label><label>Longueur (m)<input type="number" min="0" value={length} onChange={e=>setLength(e.target.value)}/></label><label>Dénivelé (m)<input type="number" value={elevation} onChange={e=>setElevation(e.target.value)}/></label></div><div className="intervention-loss-result"><span>Perte estimée à ajouter à la pression de lance</span><strong>{totalAdditional.toFixed(2)} bar</strong></div><small className="intervention-tool-note">Estimation indicative hors accessoires. Appliquer les consignes et données validées par votre SDIS.</small></div>
+      </section>}
     </main>
   </div>;
 
@@ -229,7 +240,7 @@ function App() {
       </section> : <>
       {page==='Accueil' && <section className="content">
         <div className="hero"><div className="hero-copy"><span className="eyebrow red">L’ESSENTIEL, À PORTÉE DE MAIN</span><h1>Votre binôme<br/><em>vous accompagne.</em></h1><p>Les bons repères, les outils utiles et l’entraînement au même endroit.</p><button className="primary-btn" onClick={()=>go('Fiches')}>Explorer les fiches <ArrowRight size={17}/></button></div><div className="hero-emblem"><div className="emblem-ring"><Shield size={82} strokeWidth={1.2}/><span>✚</span></div><small>PRÉPARER · AGIR · PROGRESSER</small></div><div className="hero-glow"/></div>
-        <div className="intervention-banner"><div><span className="eyebrow red">SUR LE TERRAIN</span><b>Mode Intervention</b><small>Une interface épurée, pensée pour aller à l’essentiel.</small></div><button onClick={()=>setIntervention(true)}>ACTIVER <ArrowRight size={17}/></button></div>
+        <div className="intervention-banner"><div><span className="eyebrow red">SUR LE TERRAIN</span><b>Mode Intervention</b><small>Une interface épurée, pensée pour aller à l’essentiel.</small></div><button onClick={()=>{setInterventionSection('menu');setIntervention(true);}}>ACTIVER <ArrowRight size={17}/></button></div>
         <div className="section-title"><div><span className="eyebrow">ACCÈS RAPIDE</span><h2>Que recherchez-vous ?</h2></div></div>
         <div className="quick-grid">
           <button className="quick-card" onClick={()=>go('Fiches')}><div className="quick-icon red-bg"><BookOpen/></div><b>Fiches mémo</b><span>Repères par spécialité</span><ArrowRight/></button>
