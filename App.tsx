@@ -78,7 +78,7 @@ const nav: {label:Page; icon:any}[] = [
 const nominalLoss: Record<string, {flow:number; loss:number}> = {
   '45': {flow:250,loss:1.5}, '70': {flow:500,loss:0.55}, '110': {flow:1000,loss:0.28}
 };
-const APP_VERSION = '0.8.0';
+const APP_VERSION = '0.8.1';
 const supabaseUrl = (import.meta.env.VITE_SUPABASE_URL as string | undefined) || 'https://jmljypcvhxhidmcuecik.supabase.co';
 const supabaseAnonKey = (import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined) || 'sb_publishable_zFNLejwB5eGod9lREqaXlg_uhce60Q_';
 const supabase: SupabaseClient = createClient(supabaseUrl, supabaseAnonKey);
@@ -480,11 +480,18 @@ function App() {
       </header>
       {isInstallableDevice && !installDismissed && <aside className="install-banner" role="region" aria-label="Installer BINÔME">
         <div className="install-app-icon"><img src={`${import.meta.env.BASE_URL}binome-icon.svg`} alt=""/></div>
-        <div className="install-banner-copy"><b>Emportez BINÔME partout</b><span>Retrouvez vos outils directement depuis l’écran d’accueil.</span>
-          {showInstallHelp && <small>{isIosDevice ? 'Sur iPhone : appuyez sur Partager, puis « Sur l’écran d’accueil » et Ajouter.' : 'Dans le menu de votre navigateur, choisissez « Installer l’application » ou « Ajouter à l’écran d’accueil ». '}</small>}
-        </div>
-        <div className="install-banner-actions"><button className="install-cta" onClick={()=>void installApp()}>{installPrompt?'Installer':isIosDevice?'Comment faire':'Installer'}</button><button className="install-dismiss" onClick={dismissInstallBanner} aria-label="Fermer le conseil d’installation"><X size={17}/></button></div>
+        <div className="install-banner-copy"><b>Installer BINÔME</b><span>Ajoutez l’application à votre téléphone pour la retrouver facilement.</span></div>
+        <div className="install-banner-actions"><button className="install-cta" onClick={()=>void installApp()}>Installer BINÔME</button><button className="install-dismiss" onClick={dismissInstallBanner} aria-label="Fermer"><X size={17}/></button></div>
       </aside>}
+      {showInstallHelp && <div className="install-help-backdrop" role="presentation" onClick={()=>setShowInstallHelp(false)}>
+        <section className="install-help-dialog" role="dialog" aria-modal="true" aria-labelledby="install-help-title" onClick={event=>event.stopPropagation()}>
+          <button className="install-help-close" onClick={()=>setShowInstallHelp(false)} aria-label="Fermer"><X size={19}/></button>
+          <div className="install-help-icon"><img src={`${import.meta.env.BASE_URL}binome-icon.svg`} alt=""/></div>
+          <h2 id="install-help-title">Installer BINÔME</h2>
+          {isIosDevice ? <><p>Sur iPhone ou iPad, Apple demande une dernière action :</p><ol><li>Appuyez sur <b>Partager</b> dans Safari.</li><li>Choisissez <b>Sur l’écran d’accueil</b>.</li><li>Appuyez sur <b>Ajouter</b>.</li></ol></> : <><p>Votre navigateur ne propose pas encore l’installation directe.</p><ol><li>Ouvrez le menu de votre navigateur.</li><li>Choisissez <b>Installer l’application</b> ou <b>Ajouter à l’écran d’accueil</b>.</li></ol></>}
+          <button className="install-help-done" onClick={()=>setShowInstallHelp(false)}>Compris</button>
+        </section>
+      </div>}
       {opened ? <section className="content detail-view">
         <button className="back-link" onClick={()=>setOpened(null)}>← Retour aux fiches</button>
         <div className="detail-head"><div><span className="eyebrow">{opened.category}</span><h1>{opened.title}</h1><p>{opened.summary}</p></div>{user&&<button className="save-btn" onClick={()=>void toggleFav(opened.id)}>{favorites.includes(opened.id)?<BookmarkCheck/>:<Bookmark/>}</button>}</div>
