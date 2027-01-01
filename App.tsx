@@ -384,13 +384,20 @@ function App() {
     }
   };
   const signInWithGoogle = async () => {
-    if (!supabase) return;
-    setAuthBusy(true); setAuthMessage('');
-    const {error} = await supabase.auth.signInWithOAuth({
-      provider:'google',
-      options:{redirectTo:window.location.origin + window.location.pathname}
-    });
-    if (error) { setAuthMessage(error.message); setAuthBusy(false); }
+    if (!supabase || authBusy) return;
+    setAuthBusy(true);
+    setAuthMessage('');
+    try {
+      const {error} = await supabase.auth.signInWithOAuth({
+        provider:'google',
+        options:{redirectTo:window.location.origin + window.location.pathname}
+      });
+      if (error) setAuthMessage(error.message);
+    } catch (error) {
+      setAuthMessage(error instanceof Error ? error.message : 'Impossible de démarrer la connexion Google. Réessayez.');
+    } finally {
+      setAuthBusy(false);
+    }
   };
   const saveProfile = async (event:FormEvent) => {
     event.preventDefault();
