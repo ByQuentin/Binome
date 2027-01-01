@@ -10,9 +10,9 @@ type Member = { id:string; email:string|null; display_name:string|null; role:App
 type Props = { supabase:SupabaseClient; isAdmin:boolean; currentUserId:string; onContentChanged:()=>Promise<void> };
 const roleLabels:Record<AppRole,string> = {admin:'Admin',editeur:'Éditeur',vip:'VIP',pompier:'Pompier',civil:'Civil'};
 const sheetCategories = ['SUAP','INCENDIE','FEUX ESPACES NATURELS','SECOURS ROUTIER','INONDATION','ÉLECTRICITÉ','COMMANDEMENT'];
-const quizCategories = ['SUAP','INCENDIE','SECOURS ROUTIER','DIV','CHEF D’ÉQUIPE','CHEF D’AGRÈS'];
+const quizCategories = ['SUAP','INCENDIE','SECOURS ROUTIER','DIV','CHEF D’ÉQUIPE','CHEF D’AGRÈS'].sort((a,b)=>a.localeCompare(b,'fr'));
 const emptySheet = ():Sheet => ({id:'',category:'SUAP',kind:'Urgence',title:'',summary:'',body:[],tag:'',source:'',sort_order:0});
-const emptyQuestion = ():Question => ({id:'',category:'SUAP',question:'',answers:['','',''],correct_index:0,explanation:'',sort_order:0});
+const emptyQuestion = ():Question => ({id:'',category:'SUAP',question:'',answers:['','','',''],correct_index:0,explanation:'',sort_order:0});
 
 export default function EditorPanel({supabase,isAdmin,currentUserId,onContentChanged}:Props) {
   const [tab,setTab] = useState<'Fiches'|'Quiz'|'Membres'>('Fiches');
@@ -30,6 +30,7 @@ export default function EditorPanel({supabase,isAdmin,currentUserId,onContentCha
   const [selectedMember,setSelectedMember] = useState<string|null>(null);
   const [search,setSearch] = useState('');
   const [categoryFilter,setCategoryFilter] = useState('Toutes');
+  const [questionCategoryFilter,setQuestionCategoryFilter] = useState('Toutes');
   const [previewContent,setPreviewContent] = useState(false);
   const bodyInputRef = useRef<HTMLTextAreaElement>(null);
   const insertFormatting = (before:string,after='') => {
@@ -53,13 +54,13 @@ export default function EditorPanel({supabase,isAdmin,currentUserId,onContentCha
     setError('');
     const [s,q,m] = await Promise.all([
       supabase.from('content_sheets').select('*').order('title',{ascending:true}),
-      supabase.from('quiz_questions').select('*').order('sort_order'),
+      supabase.from('quiz_questions').select('*').order('category',{ascending:true}).order('question',{ascending:true}),
       supabase.from('profiles').select('id,email,display_name,role,organization_name,created_at').order('created_at',{ascending:false})
     ]);
     if(s.error) setError('Chargement des fiches impossible : '+s.error.message);
     else setSheets((s.data??[]) as Sheet[]);
     if(q.error) setError('Chargement des quiz impossible : '+q.error.message);
-    else setQuestions((q.data??[]).map((row:any)=>({...row,answers:Array.isArray(row.answers)?row.answers:[]})) as Question[]);
+    else setQuestions((q.data??[]).map((row:any)=>({...row,answers:Array.isArray(row.answers)?row.answers:[]})).sort((a:any,b:any)=>a.category.localeCompare(b.category,'fr')||a.question.localeCompare(b.question,'fr')) as Question[]);
     if(m.error) setError('Chargement des membres impossible : '+m.error.message);
     else setMembers((m.data??[]) as Member[]);
   };
@@ -83,13 +84,13 @@ export default function EditorPanel({supabase,isAdmin,currentUserId,onContentCha
   };
   const saveQuestion = async (event:FormEvent) => {
     event.preventDefault();
-    const rawAnswers=questionDraft.answers.map(a=>a.trim());
-    const answers=rawAnswers.filter(Boolean);
-    const correctIndex=rawAnswers.slice(0,questionDraft.correct_index).filter(Boolean).length;
-    if(!questionDraft.question.trim()||answers.length<2||!rawAnswers[questionDraft.correct_index]||!rawAnswers[questionDraft.correct_index].trim()){setError('Une question doit contenir au moins deux réponses et une bonne réponse valide.');return;}
+    const answers=questionDraft.answers.map(a=>a.trim());
+    if(!questionDraft.category.trim()||!questionDraft.question.trim()||answers.length!==4||answers.some(a=>!a)||questionDraft.correct_index<0||questionDraft.correct_index>3){setError('Renseignez la catégorie, la question et les quatre réponses, puis désignez la bonne réponse.');return;}
     setBusy(true);setError('');setMessage('');
     const id=questionDraft.id||'quiz-'+Date.now().toString(36);
-    const row={id,category:questionDraft.category,question:questionDraft.question.trim(),answers,correct_index:correctIndex,explanation:questionDraft.explanation.trim(),sort_order:selectedQuestion?questionDraft.sort_order:questions.length,updated_by:currentUserId,updated_at:new Date().toISOString()};
+    const sortedInCategory=[...questions.filter(q=>q.category===questionDraft.category&&q.id!==id),{id,question:questionDraft.question.trim()}].sort((a,b)=>a.question.localeCompare(b.question,'fr'));
+    const sortOrder=sortedInCategory.findIndex(q=>q.id===id)+1;
+    const row={id,category:questionDraft.category,question:questionDraft.question.trim(),answers,correct_index:questionDraft.correct_index,explanation:questionDraft.explanation.trim(),sort_order:sortOrder,updated_by:currentUserId,updated_at:new Date().toISOString()};
     const {error:e}=await supabase.from('quiz_questions').upsert(row);
     setBusy(false);if(e){setError(e.message);return;}
     setMessage('Question enregistrée.');setSelectedQuestion(id);await loadData();await onContentChanged();
@@ -159,6 +160,8 @@ export default function EditorPanel({supabase,isAdmin,currentUserId,onContentCha
     (group.title+' '+group.category+' '+group.summary).toLowerCase().includes(search.toLowerCase())&&
     (categoryFilter==='Toutes'||group.category===categoryFilter)
   );
+  const availableQuizCategories=[...new Set([...quizCategories,...questions.map(q=>q.category)])].sort((a,b)=>a.localeCompare(b,'fr'));
+  const filteredQuestions=questions.filter(q=>(q.question+' '+q.category).toLowerCase().includes(search.toLowerCase())&&(questionCategoryFilter==='Toutes'||q.category===questionCategoryFilter)).sort((a,b)=>a.category.localeCompare(b.category,'fr')||a.question.localeCompare(b.question,'fr'));
 
   return <section className="content editor-content">
     <div className="admin-heading"><div><span className="eyebrow red">BINÔME / ADMINISTRATION</span><h1>Centre d’administration</h1><p>Gérez les contenus et les accès de la communauté.</p></div><div className="admin-heading-mark"><Shield size={22}/><span>ZONE PRIVÉE</span></div></div>
@@ -197,15 +200,34 @@ export default function EditorPanel({supabase,isAdmin,currentUserId,onContentCha
       </form>
     </div>}
     {tab==='Quiz'&&<div className="editor-layout">
-      <div className="editor-list-panel"><div className="editor-panel-head"><b>Toutes les questions</b><button className="editor-add" onClick={()=>{setSelectedQuestion(null);setQuestionDraft(emptyQuestion());setError('');setMessage('');}}><Plus size={16}/> Nouvelle</button></div><input className="editor-search" value={search} onChange={e=>setSearch(e.target.value)} placeholder="Rechercher…"/><div className="editor-items">{questions.filter(q=>(q.question+' '+q.category).toLowerCase().includes(search.toLowerCase())).map(q=><button key={q.id} className={selectedQuestion===q.id?'selected':''} onClick={()=>selectQuestion(q)}><span><b>{q.question}</b><small>{q.category}</small></span><span>›</span></button>)}</div></div>
-      <form className="editor-form" onSubmit={saveQuestion}><div className="editor-form-head"><div><span className="eyebrow">ENTRAÎNEMENT</span><h2>{selectedQuestion?'Modifier la question':'Créer une question'}</h2></div>{selectedQuestion&&<button type="button" className="editor-delete" onClick={()=>void deleteQuestion(selectedQuestion)} disabled={busy}><Trash2 size={16}/></button>}</div>
-        <label>Catégorie<input required value={questionDraft.category} onChange={e=>setQuestionDraft({...questionDraft,category:e.target.value.toUpperCase()})} list="quiz-categories"/><datalist id="quiz-categories">{quizCategories.map(c=><option key={c} value={c}/>)}</datalist></label>
-        <label>Question<textarea required rows={3} value={questionDraft.question} onChange={e=>setQuestionDraft({...questionDraft,question:e.target.value})}/></label>
-        <label>Réponses <small>Une réponse par ligne</small><textarea required rows={5} value={questionDraft.answers.join('\n')} onChange={e=>setQuestionDraft({...questionDraft,answers:e.target.value.split('\n')})}/></label>
-        <label>Numéro de la bonne réponse<select value={questionDraft.correct_index} onChange={e=>setQuestionDraft({...questionDraft,correct_index:Number(e.target.value)})}>{questionDraft.answers.map((a,i)=><option key={i} value={i}>{String.fromCharCode(65+i)} — {a||'Réponse '+(i+1)}</option>)}</select></label>
-        <label>Explication<textarea rows={3} value={questionDraft.explanation} onChange={e=>setQuestionDraft({...questionDraft,explanation:e.target.value})}/></label>
-        <label>Ordre d’affichage<input type="number" value={questionDraft.sort_order} onChange={e=>setQuestionDraft({...questionDraft,sort_order:Number(e.target.value)})}/></label>
-        <button className="primary-btn wide" disabled={busy}><Save size={16}/> {busy?'Enregistrement…':'Enregistrer la question'}</button>
+      <div className="editor-list-panel editor-quiz-library">
+        <div className="editor-panel-head"><div><span className="eyebrow">BANQUE DE QUESTIONS</span><b>Toutes les questions</b></div><button className="editor-add" onClick={()=>{setSelectedQuestion(null);setQuestionDraft(emptyQuestion());setError('');setMessage('');}}><Plus size={16}/> Nouvelle question</button></div>
+        <div className="editor-search-wrap"><Search size={16}/><input className="editor-search" value={search} onChange={e=>setSearch(e.target.value)} placeholder="Question, catégorie…"/></div>
+        <label className="editor-filter-label">Filtrer par catégorie<select value={questionCategoryFilter} onChange={e=>setQuestionCategoryFilter(e.target.value)}><option value="Toutes">Toutes les catégories</option>{availableQuizCategories.map(c=><option key={c} value={c}>{c}</option>)}</select></label>
+        <div className="editor-list-count">{filteredQuestions.length} question(s) affichée(s) · tri par catégorie et ordre alphabétique</div>
+        <div className="editor-items">{filteredQuestions.map(q=><button key={q.id} className={selectedQuestion===q.id?'selected':''} onClick={()=>selectQuestion(q)}><span className="editor-item-icon"><ClipboardList size={16}/></span><span className="editor-item-copy"><b>{q.question}</b><small>{q.category}</small></span><span className="editor-item-arrow">›</span></button>)}</div>
+      </div>
+      <form className="editor-form editor-quiz-editor" onSubmit={saveQuestion}>
+        <div className="editor-form-head"><div><span className="eyebrow">GESTION DU QUIZ</span><h2>{selectedQuestion?'Modifier la question':'Créer une question'}</h2><p>Une question claire, quatre propositions et une seule bonne réponse.</p></div>{selectedQuestion&&<button type="button" className="editor-delete" onClick={()=>void deleteQuestion(selectedQuestion)} disabled={busy} title="Supprimer la question"><Trash2 size={16}/></button>}</div>
+        <div className="editor-form-section"><div className="editor-section-title"><span>01</span><div><b>Identification</b><small>Classement automatique dans la bibliothèque</small></div></div>
+          <label>Catégorie<select required value={questionDraft.category} onChange={e=>setQuestionDraft({...questionDraft,category:e.target.value})}>{availableQuizCategories.map(c=><option key={c} value={c}>{c}</option>)}</select></label>
+          <p className="editor-auto-sort-note">Les questions sont classées automatiquement par catégorie, puis par ordre alphabétique.</p>
+        </div>
+        <div className="editor-form-section"><div className="editor-section-title"><span>02</span><div><b>Énoncé</b><small>Formulez une question précise et sans ambiguïté</small></div></div>
+          <label>Question<textarea required rows={4} value={questionDraft.question} onChange={e=>setQuestionDraft({...questionDraft,question:e.target.value})} placeholder="Saisissez l’énoncé de la question…"/></label>
+        </div>
+        <div className="editor-form-section quiz-answers-section"><div className="editor-section-title"><span>03</span><div><b>Propositions de réponse</b><small>Sélectionnez directement la bonne réponse</small></div></div>
+          <div className="quiz-answer-editor-list">{[0,1,2,3].map(i=><div className={`quiz-answer-editor-row ${questionDraft.correct_index===i?'is-correct':''}`} key={i}>
+            <label className="quiz-answer-correct"><input type="radio" name="correctQuizAnswer" checked={questionDraft.correct_index===i} onChange={()=>setQuestionDraft({...questionDraft,correct_index:i})}/><span>{String.fromCharCode(65+i)}</span></label>
+            <input aria-label={`Réponse ${String.fromCharCode(65+i)}`} required value={questionDraft.answers[i]??''} onChange={e=>setQuestionDraft({...questionDraft,answers:questionDraft.answers.map((a,index)=>index===i?e.target.value:a)})} placeholder={`Proposition ${String.fromCharCode(65+i)}`}/>
+          </div>)}</div>
+          <p className="editor-permission-note">Une seule proposition peut être désignée comme correcte.</p>
+        </div>
+        <div className="editor-form-section"><div className="editor-section-title"><span>04</span><div><b>Explication</b><small>Donnez le repère pédagogique à retenir</small></div></div>
+          <label>Pourquoi cette réponse est-elle correcte ?<textarea rows={4} value={questionDraft.explanation} onChange={e=>setQuestionDraft({...questionDraft,explanation:e.target.value})} placeholder="Expliquez brièvement la réponse attendue…"/></label>
+        </div>
+        <div className="quiz-question-preview"><span>APERÇU DE LA QUESTION</span><h3>{questionDraft.question||'Votre question apparaîtra ici'}</h3><div>{questionDraft.answers.map((answer,i)=><p className={questionDraft.correct_index===i?'is-correct':''} key={i}><b>{String.fromCharCode(65+i)}</b>{answer||'Proposition à compléter'}{questionDraft.correct_index===i&&<em>Bonne réponse</em>}</p>)}</div></div>
+        <div className="editor-save-row"><span><CheckCircle2 size={15}/> La question sera publiée dans les quiz et pourra être tirée pour la question du jour.</span><button className="primary-btn" disabled={busy}><Save size={16}/>{busy?'Enregistrement…':'Enregistrer la question'}</button></div>
       </form>
     </div>}
     {tab==='Membres'&&<div className="editor-layout members-editor">
