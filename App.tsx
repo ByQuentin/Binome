@@ -243,7 +243,7 @@ function App() {
 
   return <div className="app-shell">
     <aside className={`sidebar ${menuOpen?'open':''}`}>
-      <div className="brand"><img className="brand-logo" src={`${import.meta.env.BASE_URL}binome-icon.svg`} alt="Logo BINÔME"/><div><b>BINÔME</b><small>VOTRE ALLIÉ À CHAQUE INTERVENTION</small></div></div>
+      <button type="button" className="brand" onClick={()=>go('Accueil')} aria-label="Retour à l’accueil"><img className="brand-logo" src={`${import.meta.env.BASE_URL}binome-icon.svg`} alt="Logo BINÔME"/><div><b>BINÔME</b><small>VOTRE ALLIÉ À CHAQUE INTERVENTION</small></div></button>
       <div className="side-label">ESPACE OPÉRATIONNEL</div>
       {nav.map(({label,icon:Icon})=><button key={label} className={`nav-item ${page===label?'active':''}`} onClick={()=>go(label)}><Icon size={18}/>{label}<ChevronRight size={15} className="nav-arrow"/></button>)}
       <button className="nav-item member-nav" onClick={()=>go('Membre')}><UserRound size={18}/>{user?'Mon compte':'Espace membre'}<ChevronRight size={15} className="nav-arrow"/></button>
