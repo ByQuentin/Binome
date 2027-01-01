@@ -1102,3 +1102,22 @@ h1,h2,h3,.brand b,.hero h1,.page-heading h1,.detail-head h1{
 [data-theme="light"] .intervention-action-suap{background:rgba(63,158,109,.08)!important}
 [data-theme="light"] .intervention-action-autre{background:rgba(194,37,46,.08)!important}
 [data-theme="light"] .intervention-action-tools{background:rgba(74,125,184,.08)!important}
+
+
+/* ---- v6 : 4e carte Commandement + grille de sous-blocs (SUAP, Autre, Commandement) ---- */
+.intervention-action-commandement{background:rgba(214,163,42,.10)!important;border-color:var(--safety)!important}
+.intervention-action-commandement>svg:first-child{color:var(--safety)}
+.intervention-action-commandement:active{background:rgba(214,163,42,.18)!important}
+[data-theme="light"] .intervention-action-commandement{background:rgba(214,163,42,.10)!important}
+
+.intervention-block-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:4px}
+.intervention-block-card{
+  min-height:108px;border:1px solid var(--line);border-radius:var(--radius-m);
+  background:var(--surface);display:flex;flex-direction:column;align-items:center;justify-content:center;
+  gap:10px;text-align:center;padding:14px;
+}
+.intervention-block-card svg{width:26px;height:26px;color:var(--accent)}
+.intervention-block-card b{font-size:14px;font-weight:800;line-height:1.3}
+.intervention-block-card:active{border-color:var(--accent);background:var(--surface-soft)}
+.intervention-block-card:disabled{opacity:.4}
+@media(max-width:420px){.intervention-block-grid{grid-template-columns:1fr}.intervention-block-card{min-height:72px;flex-direction:row;justify-content:flex-start;text-align:left;gap:14px}}

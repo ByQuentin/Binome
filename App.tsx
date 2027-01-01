@@ -2,7 +2,8 @@ import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import {
   Activity, ArrowRight, BookOpen, Bookmark, BookmarkCheck, Check, ChevronRight,
   ClipboardList, Clock3, Flame, Gauge, HeartPulse, Home, Info, LogIn, LogOut,
-  Menu, Search, Shield, Target, UserRound, Wrench, X, LockKeyhole, Save, Sun, Moon
+  Menu, Search, Shield, Target, UserRound, Wrench, X, LockKeyhole, Save, Sun, Moon,
+  Brain, Wind, Radio, Car, TreePine, LayoutGrid
 } from 'lucide-react';
 import { createClient, type SupabaseClient, type User } from '@supabase/supabase-js';
 import EditorPanel from './EditorPanel';
@@ -133,8 +134,11 @@ function App() {
   const [authMessage,setAuthMessage] = useState('');
   const [authBusy,setAuthBusy] = useState(false);
   const [intervention,setIntervention] = useState(false);
-  const [interventionSection,setInterventionSection] = useState<'menu'|'fiches-suap'|'fiches-autre'|'tools'>('menu');
+  const [interventionSection,setInterventionSection] = useState<'menu'|'fiches-suap'|'fiches-autre'|'commandement'|'tools'>('menu');
   const [interventionSheet,setInterventionSheet] = useState<Sheet|null>(null);
+  const [interventionBlock,setInterventionBlock] = useState<string|null>(null);
+  const goInterventionSection = (section: typeof interventionSection) => { setInterventionSection(section); setInterventionBlock(null); setInterventionSheet(null); setQuery(''); };
+  const goInterventionMenu = () => { setInterventionSection('menu'); setInterventionBlock(null); setInterventionSheet(null); setQuery(''); };
   const [menuOpen,setMenuOpen] = useState(false);
   const [pulse,setPulse] = useState<number[]>([]);
   const [pulseStarted,setPulseStarted] = useState<number|null>(null);
@@ -466,26 +470,73 @@ function App() {
   const selectedQuiz = quizCategory ? (quizSetsState[quizCategory] ?? []) : [];
   const currentQuestion = selectedQuiz[quizIndex % Math.max(1,selectedQuiz.length)] ?? dailyQuestion;
 
+  const suapTitleToBlock: Record<string,string> = {
+    'Bilan initial':'CONSCIENCE','Victime inconsciente':'CONSCIENCE','Suspicion d’AVC':'CONSCIENCE',
+    'Obstruction des voies aériennes':'VENTILATION',
+    'Hémorragie':'CIRCULATION','Arrêt cardiaque':'CIRCULATION',
+  };
+  const suapBlocks: {key:string;label:string;icon:typeof Brain}[] = [
+    {key:'CONSCIENCE',label:'Conscience',icon:Brain},
+    {key:'VENTILATION',label:'Ventilation',icon:Wind},
+    {key:'CIRCULATION',label:'Circulation',icon:HeartPulse},
+  ];
+  const autreCatToBlock = (cat:string) => cat==='INCENDIE'?'INCENDIE':cat==='SECOURS ROUTIER'?'SECOURS ROUTIER':cat==='FEUX ESPACES NATURELS'?'FEN':'DIV';
+  const autreBlocks: {key:string;label:string;icon:typeof Brain}[] = [
+    {key:'INCENDIE',label:'Incendie',icon:Flame},
+    {key:'SECOURS ROUTIER',label:'Secours routier',icon:Car},
+    {key:'FEN',label:'Feux espaces naturels',icon:TreePine},
+    {key:'DIV',label:'Divers',icon:LayoutGrid},
+  ];
+  const commandementSheets = sheets.filter(s=>s.category==='COMMANDEMENT' && s.kind==='Urgence');
+  const radioSheet = commandementSheets.find(s=>s.title.toLowerCase().includes('transmission')) ?? null;
+  const procSheet = commandementSheets.find(s=>s.title.toLowerCase().includes('analyse')) ?? null;
+
   if (intervention) return <div className="intervention-shell" data-theme={theme}>
-    <header className="intervention-header"><button className="intervention-brand" onClick={()=>{setIntervention(false);setInterventionSection('menu');setInterventionSheet(null);}} aria-label="Retour à l’accueil"><img src={`${import.meta.env.BASE_URL}binome-icon.svg`} alt=""/><b>BINÔME</b></button><span>MODE INTERVENTION</span><div className="intervention-header-actions"><button className="theme-toggle" onClick={()=>setTheme(current=>current==='dark'?'light':'dark')} aria-label={theme==='dark'?'Activer le mode clair':'Activer le mode sombre'} title={theme==='dark'?'Mode clair':'Mode sombre'}>{theme==='dark'?<Sun size={17}/>:<Moon size={17}/>}</button><button onClick={()=>{if(interventionSection==='menu'){setIntervention(false);setInterventionSheet(null);}else{setInterventionSection('menu');setInterventionSheet(null);setQuery('');}}}>{interventionSection==='menu'?'QUITTER':'ACCUEIL'}</button></div></header>
+    <header className="intervention-header"><button className="intervention-brand" onClick={()=>{setIntervention(false);goInterventionMenu();}} aria-label="Retour à l’accueil"><img src={`${import.meta.env.BASE_URL}binome-icon.svg`} alt=""/><b>BINÔME</b></button><span>MODE INTERVENTION</span><div className="intervention-header-actions"><button className="theme-toggle" onClick={()=>setTheme(current=>current==='dark'?'light':'dark')} aria-label={theme==='dark'?'Activer le mode clair':'Activer le mode sombre'} title={theme==='dark'?'Mode clair':'Mode sombre'}>{theme==='dark'?<Sun size={17}/>:<Moon size={17}/>}</button><button onClick={()=>{if(interventionSection==='menu'){setIntervention(false);setInterventionSheet(null);}else{goInterventionMenu();}}}>{interventionSection==='menu'?'QUITTER':'ACCUEIL'}</button></div></header>
     <main className="intervention-content">
       {interventionSection==='menu'&&<><div className="intervention-intro"><span>ACCÈS RAPIDE</span><h1>De quoi avez-vous besoin ?</h1></div>
-        <button className="intervention-action intervention-action-suap" onClick={()=>setInterventionSection('fiches-suap')}><HeartPulse/><span><b>Fiche mémo SUAP</b><small>Bilans, gestes et conduites à tenir secours à personne</small></span><ChevronRight/></button>
-        <button className="intervention-action intervention-action-autre" onClick={()=>setInterventionSection('fiches-autre')}><Flame/><span><b>Fiche mémo autre</b><small>Incendie, secours routier et autres domaines</small></span><ChevronRight/></button>
-        <button className="intervention-action intervention-action-tools" onClick={()=>setInterventionSection('tools')}><Wrench/><span><b>Outils</b><small>Pouls et pertes de charge</small></span><ChevronRight/></button>
+        <button className="intervention-action intervention-action-suap" onClick={()=>goInterventionSection('fiches-suap')}><HeartPulse/><span><b>Fiche mémo SUAP</b><small>Bilans, gestes et conduites à tenir secours à personne</small></span><ChevronRight/></button>
+        <button className="intervention-action intervention-action-autre" onClick={()=>goInterventionSection('fiches-autre')}><Flame/><span><b>Fiche mémo autre</b><small>Incendie, secours routier, feux d’espaces naturels, divers</small></span><ChevronRight/></button>
+        <button className="intervention-action intervention-action-commandement" onClick={()=>goInterventionSection('commandement')}><Radio/><span><b>Commandement</b><small>Procédures radio, de commandement et fiches mémo</small></span><ChevronRight/></button>
+        <button className="intervention-action intervention-action-tools" onClick={()=>goInterventionSection('tools')}><Wrench/><span><b>Outils</b><small>Pouls et pertes de charge</small></span><ChevronRight/></button>
         <p className="intervention-warning">Mode simplifié : les fiches restent des aides-mémoires généraux et ne remplacent jamais les protocoles et ordres de votre SDIS.</p>
       </>}
-      {(interventionSection==='fiches-suap'||interventionSection==='fiches-autre')&&<section className="intervention-section"><div className="intervention-intro"><span>{interventionSection==='fiches-suap'?'FICHES MÉMO · SUAP':'FICHES MÉMO · AUTRE'}</span><h1>{interventionSheet?interventionSheet.title:'Trouver une fiche'}</h1></div>
-        {interventionSheet ? <><button className="intervention-back" onClick={()=>setInterventionSheet(null)}>← Retour aux fiches</button><p className="intervention-sheet-summary">{interventionSheet.summary}</p><ol className="intervention-sheet-body">{interventionSheet.body.map((line,i)=><li key={i}>{line}</li>)}</ol></> : <><input className="intervention-search" value={query} onChange={e=>setQuery(e.target.value)} placeholder="Rechercher une fiche…"/><div className="intervention-sheet-list">{sheets.filter(s=>s.kind==='Urgence' && (interventionSection==='fiches-suap' ? s.category==='SUAP' : s.category!=='SUAP') && `${s.title} ${s.summary} ${s.category}`.toLowerCase().includes(query.toLowerCase())).map(s=><button key={s.id} onClick={()=>setInterventionSheet(s)}><span><small>{s.category}</small><b>{s.title}</b></span><ChevronRight/></button>)}</div></>}
+      {(interventionSection==='fiches-suap'||interventionSection==='fiches-autre')&&<section className="intervention-section">
+        {!interventionSheet && <button className="intervention-back" onClick={goInterventionMenu}>← Retour à l’accueil intervention</button>}
+        <div className="intervention-intro"><span>{interventionSection==='fiches-suap'?'FICHES MÉMO · SUAP':'FICHES MÉMO · AUTRE'}</span><h1>{interventionSheet?interventionSheet.title:interventionBlock?interventionBlock:'Choisir une catégorie'}</h1></div>
+        {interventionSheet ? <><button className="intervention-back" onClick={()=>setInterventionSheet(null)}>← Retour aux fiches</button><p className="intervention-sheet-summary">{interventionSheet.summary}</p><ol className="intervention-sheet-body">{interventionSheet.body.map((line,i)=><li key={i}>{line}</li>)}</ol></>
+        : interventionBlock ? <>
+          <button className="intervention-back" onClick={()=>{setInterventionBlock(null);setQuery('');}}>← Retour aux catégories</button>
+          <input className="intervention-search" value={query} onChange={e=>setQuery(e.target.value)} placeholder="Rechercher une fiche…"/>
+          <div className="intervention-sheet-list">{sheets.filter(s=>s.kind==='Urgence' && (interventionSection==='fiches-suap' ? suapTitleToBlock[s.title]===interventionBlock : s.category==='SUAP' ? false : autreCatToBlock(s.category)===interventionBlock) && `${s.title} ${s.summary} ${s.category}`.toLowerCase().includes(query.toLowerCase())).map(s=><button key={s.id} onClick={()=>setInterventionSheet(s)}><span><small>{s.category}</small><b>{s.title}</b></span><ChevronRight/></button>)}</div>
+        </> : <div className="intervention-block-grid">
+          {(interventionSection==='fiches-suap'?suapBlocks:autreBlocks).map(b=><button key={b.key} className="intervention-block-card" onClick={()=>setInterventionBlock(b.key)}><b.icon/><b>{b.label}</b></button>)}
+        </div>}
       </section>}
-      {interventionSection==='tools'&&<section className="intervention-section"><div className="intervention-intro"><span>OUTILS RAPIDES</span><h1>Outils d’intervention</h1></div>
+      {interventionSection==='commandement'&&<section className="intervention-section">
+        {!interventionSheet && <button className="intervention-back" onClick={goInterventionMenu}>← Retour à l’accueil intervention</button>}
+        <div className="intervention-intro"><span>COMMANDEMENT</span><h1>{interventionSheet?interventionSheet.title:interventionBlock==='FICHES'?'Fiches mémo':'Choisir une rubrique'}</h1></div>
+        {interventionSheet ? <><button className="intervention-back" onClick={()=>setInterventionSheet(null)}>← Retour</button><p className="intervention-sheet-summary">{interventionSheet.summary}</p><ol className="intervention-sheet-body">{interventionSheet.body.map((line,i)=><li key={i}>{line}</li>)}</ol></>
+        : interventionBlock==='FICHES' ? <>
+          <button className="intervention-back" onClick={()=>{setInterventionBlock(null);setQuery('');}}>← Retour aux rubriques</button>
+          <input className="intervention-search" value={query} onChange={e=>setQuery(e.target.value)} placeholder="Rechercher une fiche…"/>
+          <div className="intervention-sheet-list">{commandementSheets.filter(s=>`${s.title} ${s.summary}`.toLowerCase().includes(query.toLowerCase())).map(s=><button key={s.id} onClick={()=>setInterventionSheet(s)}><span><small>{s.category}</small><b>{s.title}</b></span><ChevronRight/></button>)}</div>
+        </> : <div className="intervention-block-grid">
+          <button className="intervention-block-card" disabled={!radioSheet} onClick={()=>radioSheet&&setInterventionSheet(radioSheet)}><Radio/><b>Procédure radio</b></button>
+          <button className="intervention-block-card" disabled={!procSheet} onClick={()=>procSheet&&setInterventionSheet(procSheet)}><ClipboardList/><b>Procédure de commandement</b></button>
+          <button className="intervention-block-card" onClick={()=>setInterventionBlock('FICHES')}><BookOpen/><b>Fiches mémo</b></button>
+        </div>}
+      </section>}
+      {interventionSection==='tools'&&<section className="intervention-section">
+        <button className="intervention-back" onClick={goInterventionMenu}>← Retour à l’accueil intervention</button>
+        <div className="intervention-intro"><span>OUTILS RAPIDES</span><h1>Outils d’intervention</h1></div>
         <div className="intervention-tool-card"><div className="intervention-tool-heading"><HeartPulse/><b>Compteur de pouls</b></div><div className="intervention-tool-stats"><strong>{bpm??'—'} <small>BPM</small></strong><span>{(Math.floor(elapsed/60000)).toString().padStart(2,'0')}:{(Math.floor(elapsed/1000)%60).toString().padStart(2,'0')}.{Math.floor((elapsed%1000)/100)} <small>CHRONO</small></span></div><button className="intervention-tap" onClick={pulseTap} disabled={!pulseRunning&&pulseElapsed>0}>{pulseRunning?'BATTEMENT':pulseElapsed>0?'MESURE TERMINÉE':'DÉMARRER'}</button>{pulseRunning&&<button className="intervention-finish" onClick={finishPulse}>FIN — ARRÊTER LE CHRONO</button>}<button className="intervention-reset" onClick={resetPulse}>Réinitialiser la mesure</button></div>
         <div className="intervention-tool-card"><div className="intervention-tool-heading"><Wrench/><b>Volume d’inondation</b></div><div className="intervention-tool-fields"><label>Surface (m²)<input type="number" min="0" step="0.1" value={floodArea} onChange={e=>setFloodArea(e.target.value)}/></label><label>Hauteur d’eau moyenne (cm)<input type="number" min="0" value={floodDepth} onChange={e=>setFloodDepth(e.target.value)}/></label></div><div className="intervention-loss-result"><span>Volume estimé · {Math.round(floodVolumeLitres).toLocaleString('fr-FR')} litres</span><strong>{floodVolumeM3.toFixed(2)} m³</strong></div><small className="intervention-tool-note">Surface × hauteur moyenne. Estimation indicative ; découpez les surfaces irrégulières en zones simples.</small></div>
         <div className="intervention-tool-card"><div className="intervention-tool-heading"><Flame/><b>Pertes de charge</b></div><div className="intervention-tool-fields"><label>Diamètre<select value={diameter} onChange={e=>{setDiameter(e.target.value);setFlow(String(nominalLoss[e.target.value].flow));}}><option value="45">45 mm</option><option value="70">70 mm</option><option value="110">110 mm</option></select></label><label>Débit (L/min)<input type="number" min="0" value={flow} onChange={e=>setFlow(e.target.value)}/></label><label>Longueur (m)<input type="number" min="0" value={length} onChange={e=>setLength(e.target.value)}/></label><label>Dénivelé (m)<input type="number" value={elevation} onChange={e=>setElevation(e.target.value)}/></label></div><div className="intervention-loss-result"><span>Perte estimée à ajouter à la pression de lance</span><strong>{totalAdditional.toFixed(2)} bar</strong></div><small className="intervention-tool-note">Estimation indicative hors accessoires. Appliquer les consignes et données validées par votre SDIS.</small></div>
       </section>}
     </main>
     <div className="intervention-quit-bar">
-      <button className="intervention-quit-btn" onClick={()=>{if(interventionSection==='menu'){setIntervention(false);setInterventionSheet(null);}else{setInterventionSection('menu');setInterventionSheet(null);setQuery('');}}}>
+      <button className="intervention-quit-btn" onClick={()=>{if(interventionSection==='menu'){setIntervention(false);setInterventionSheet(null);}else{goInterventionMenu();}}}>
         {interventionSection==='menu'?'QUITTER LE MODE INTERVENTION':'← RETOUR À L’ACCÈS RAPIDE'}
       </button>
     </div>
