@@ -735,7 +735,13 @@ function App() {
               {(interventionSection==='fiches-suap'?suapBlocks:autreBlocks).map(b=><button key={b.key} className={interventionBlock===b.key?'active':''} onClick={()=>setInterventionBlock(interventionBlock===b.key?null:b.key)}>{b.label}</button>)}
             </div>
           </div>
-          <div className="intervention-sheet-list">{sheets.filter(s=>s.kind==='Urgence' && (interventionSection==='fiches-suap' ? Boolean(suapTitleToBlock[s.title]) && (interventionBlock===null || suapTitleToBlock[s.title]===interventionBlock) : s.category!=='SUAP' && (interventionBlock===null || autreCatToBlock(s.category)===interventionBlock)) && `${s.title} ${s.summary} ${s.category}`.toLowerCase().includes(query.toLowerCase())).sort((a,b)=>a.title.localeCompare(b.title,'fr')).map(s=><button key={s.id} onClick={()=>setInterventionSheet(s)}><span><small>{s.category}</small><b>{s.title}</b><em>{s.summary}</em></span><ChevronRight/></button>)}</div>
+          <div className="intervention-sheet-list">{sheets.filter(s => {
+            const matchesCategory = interventionSection === 'fiches-suap'
+              ? Boolean(suapTitleToBlock[s.title]) && (interventionBlock === null || suapTitleToBlock[s.title] === interventionBlock)
+              : s.category !== 'SUAP' && (interventionBlock === null || autreCatToBlock(s.category) === interventionBlock);
+            const matchesSearch = `${s.title} ${s.summary} ${s.category}`.toLowerCase().includes(query.toLowerCase());
+            return s.kind === 'Urgence' && matchesCategory && matchesSearch;
+          }).sort((a,b)=>a.title.localeCompare(b.title,'fr')).map(s=><button key={s.id} onClick={()=>setInterventionSheet(s)}><span><small>{s.category}</small><b>{s.title}</b><em>{s.summary}</em></span><ChevronRight/></button>)}</div>
         </>
       </section>}
       {interventionSection==='commandement'&&<section className="intervention-section">
