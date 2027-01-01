@@ -52,6 +52,7 @@ const nav: {label:Page; icon:any}[] = [
 const nominalLoss: Record<string, {flow:number; loss:number}> = {
   '45': {flow:250,loss:1.5}, '70': {flow:500,loss:0.55}, '110': {flow:1000,loss:0.28}
 };
+const APP_VERSION = '0.3.1';
 const supabaseUrl = import.meta.env.VITE_SUPABASE_URL as string | undefined;
 const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined;
 const supabase: SupabaseClient | null = supabaseUrl && supabaseAnonKey ? createClient(supabaseUrl, supabaseAnonKey) : null;
@@ -80,6 +81,7 @@ function App() {
   const [authMessage,setAuthMessage] = useState('');
   const [authBusy,setAuthBusy] = useState(false);
   const [intervention,setIntervention] = useState(false);
+  const [updateAvailable,setUpdateAvailable] = useState(false);
   const [interventionSection,setInterventionSection] = useState<'menu'|'fiches'|'tools'>('menu');
   const [interventionSheet,setInterventionSheet] = useState<Sheet|null>(null);
   const [menuOpen,setMenuOpen] = useState(false);
@@ -101,6 +103,27 @@ function App() {
       setUser(session?.user ?? null);
     });
     return () => { alive = false; subscription.unsubscribe(); };
+  }, []);
+  useEffect(() => {
+    let active = true;
+    const checkVersion = async () => {
+      if (!navigator.onLine) return;
+      try {
+        const response = await fetch(`${import.meta.env.BASE_URL}version.json?check=${Date.now()}`, { cache: 'no-store' });
+        if (!response.ok) return;
+        const latest = await response.json() as { version?: string };
+        if (!active || !latest.version) return;
+        const currentParts = APP_VERSION.split('.').map(Number);
+        const latestParts = latest.version.split('.').map(Number);
+        const isNewer = latestParts.some((part, index) => part > (currentParts[index] ?? 0) && latestParts.slice(0, index).every((value, i) => value === (currentParts[i] ?? 0)));
+        setUpdateAvailable(isNewer);
+      } catch {
+        // Le contrôle de version ne bloque jamais l'application hors connexion.
+      }
+    };
+    void checkVersion();
+    window.addEventListener('online', checkVersion);
+    return () => { active = false; window.removeEventListener('online', checkVersion); };
   }, []);
 
   useEffect(() => {
@@ -224,7 +247,7 @@ function App() {
       <div className="side-label">ESPACE OPÉRATIONNEL</div>
       {nav.map(({label,icon:Icon})=><button key={label} className={`nav-item ${page===label?'active':''}`} onClick={()=>go(label)}><Icon size={18}/>{label}<ChevronRight size={15} className="nav-arrow"/></button>)}
       <button className="nav-item member-nav" onClick={()=>go('Membre')}><UserRound size={18}/>{user?'Mon compte':'Espace membre'}<ChevronRight size={15} className="nav-arrow"/></button>
-      <div className="sidebar-bottom"><div className="offline"><span className="online-dot"/> Base locale active</div><small>VERSION 0.3.0</small></div>
+      <div className="sidebar-bottom"><div className="offline"><span className="online-dot"/> Base locale active</div><small>VERSION 0.3.1</small></div>
     </aside>
     <main className="main">
       <header className="topbar">
@@ -232,6 +255,7 @@ function App() {
         <div className="crumb"><img src={`${import.meta.env.BASE_URL}binome-icon.svg`} alt=""/> BINÔME <span>/</span> {page.toUpperCase()}</div>
         <div className="top-actions"><span className="status"><i/> Mode préparation</span><button className="account-btn" onClick={()=>go('Membre')} aria-label="Espace membre">{user?<UserRound size={17}/>:<LogIn size={17}/>}</button></div>
       </header>
+      {updateAvailable && <div className="update-notice"><span>Une nouvelle version de BINÔME est disponible.</span><button onClick={() => window.location.reload()}>ACTUALISER</button></div>}
       {opened ? <section className="content detail-view">
         <button className="back-link" onClick={()=>setOpened(null)}>← Retour aux fiches</button>
         <div className="detail-head"><div><span className="eyebrow">{opened.category}</span><h1>{opened.title}</h1><p>{opened.summary}</p></div>{user&&<button className="save-btn" onClick={()=>void toggleFav(opened.id)}>{favorites.includes(opened.id)?<BookmarkCheck/>:<Bookmark/>}</button>}</div>
@@ -239,8 +263,8 @@ function App() {
         <div className="notice"><Info size={18}/><p><b>Information de formation.</b> Cette fiche est un aide-mémoire général. Elle ne remplace ni les référentiels, ni les protocoles, ni les ordres opérationnels de votre SDIS. Faites valider les contenus avant tout usage opérationnel.</p></div>
       </section> : <>
       {page==='Accueil' && <section className="content">
-        <div className="hero"><div className="hero-copy"><span className="eyebrow red">L’ESSENTIEL, À PORTÉE DE MAIN</span><h1>Votre binôme<br/><em>vous accompagne.</em></h1><p>Les bons repères, les outils utiles et l’entraînement au même endroit.</p><button className="primary-btn" onClick={()=>go('Fiches')}>Explorer les fiches <ArrowRight size={17}/></button></div><div className="hero-emblem"><div className="emblem-ring"><Shield size={82} strokeWidth={1.2}/><span>✚</span></div><small>PRÉPARER · AGIR · PROGRESSER</small></div><div className="hero-glow"/></div>
         <div className="intervention-banner"><div><span className="eyebrow red">SUR LE TERRAIN</span><b>Mode Intervention</b><small>Une interface épurée, pensée pour aller à l’essentiel.</small></div><button onClick={()=>{setInterventionSection('menu');setIntervention(true);}}>ACTIVER <ArrowRight size={17}/></button></div>
+        <div className="hero"><div className="hero-copy"><span className="eyebrow red">L’ESSENTIEL, À PORTÉE DE MAIN</span><h1>Votre binôme<br/><em>vous accompagne.</em></h1><p>Les bons repères, les outils utiles et l’entraînement au même endroit.</p><button className="primary-btn" onClick={()=>go('Fiches')}>Explorer les fiches <ArrowRight size={17}/></button></div><div className="hero-emblem"><div className="emblem-ring"><Shield size={82} strokeWidth={1.2}/><span>✚</span></div><small>PRÉPARER · AGIR · PROGRESSER</small></div><div className="hero-glow"/></div>
         <div className="section-title"><div><span className="eyebrow">ACCÈS RAPIDE</span><h2>Que recherchez-vous ?</h2></div></div>
         <div className="quick-grid">
           <button className="quick-card" onClick={()=>go('Fiches')}><div className="quick-icon red-bg"><BookOpen/></div><b>Fiches mémo</b><span>Repères par spécialité</span><ArrowRight/></button>
