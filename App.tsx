@@ -119,6 +119,10 @@ function App() {
   const [flow,setFlow] = useState('250');
   const [length,setLength] = useState('40');
   const [elevation,setElevation] = useState('0');
+  const [ariBottleVolume,setAriBottleVolume] = useState('6.8');
+  const [ariPressure,setAriPressure] = useState('300');
+  const [ariReserve,setAriReserve] = useState('50');
+  const [ariConsumption,setAriConsumption] = useState('40');
 
   useEffect(() => {
     if (!supabase) return;
@@ -296,6 +300,14 @@ function App() {
   const frictionLoss = lossBase.loss*Math.pow(flowNumber/lossBase.flow,2)*(lengthNumber/100);
   const elevationCorrection = elevationNumber/10;
   const totalAdditional = frictionLoss+elevationCorrection;
+  const ariVolume = Math.max(0,Number(ariBottleVolume)||0);
+  const ariStart = Math.max(0,Number(ariPressure)||0);
+  const ariReservePressure = Math.max(0,Number(ariReserve)||0);
+  const ariFlow = Math.max(0,Number(ariConsumption)||0);
+  const ariUsableAir = ariVolume*Math.max(0,ariStart-ariReservePressure);
+  const ariDuration = ariFlow>0 ? ariUsableAir/ariFlow : 0;
+  const ariMinutes = Math.floor(ariDuration);
+  const ariSeconds = Math.floor((ariDuration-ariMinutes)*60);
   const selectedQuiz = quizCategory ? quizSets[quizCategory] : [];
   const currentQuestion = selectedQuiz[quizIndex % Math.max(1,selectedQuiz.length)];
 
@@ -364,6 +376,16 @@ function App() {
         <div className="tool-grid">
           <div className="tool-card pulse-card"><div className="tool-title"><div className="quick-icon red-bg"><HeartPulse/></div><div><b>Compteur de pouls</b><span>Appuyez à chaque battement</span></div></div><div className="pulse-stats"><div className="bpm-display"><strong>{bpm??'—'}</strong><span>BPM estimés</span></div><div className="stopwatch"><Clock3 size={16}/><strong>{(Math.floor(elapsed/60000)).toString().padStart(2,'0')}:{(Math.floor(elapsed/1000)%60).toString().padStart(2,'0')}.{Math.floor((elapsed%1000)/100)}</strong><small>CHRONO</small></div></div><button className="pulse-tap" onClick={pulseTap} disabled={!pulseRunning&&pulseElapsed>0}><Activity size={21}/>{pulseRunning?'BATTEMENT':pulseElapsed>0?'MESURE TERMINÉE':'DÉMARRER'}</button>{pulseRunning&&<button className="pulse-finish" onClick={finishPulse}>FIN <span>ARRÊTER LE CHRONO</span></button>}<div className="tool-foot"><span>{pulse.length} appui(s) enregistré(s)</span><button onClick={resetPulse}>Réinitialiser</button></div></div>
           <div className="tool-card"><div className="tool-title"><div className="quick-icon"><Gauge/></div><div><b>Convertisseur de temps</b><span>Minutes et secondes</span></div></div><TimeConverter/></div>
+          <div className="tool-card ari-card"><div className="tool-title"><div className="quick-icon red-bg"><Gauge/></div><div><b>Autonomie ARI</b><span>Calcul théorique — loi de Mariotte</span></div></div>
+            <div className="ari-inputs">
+              <label>Volume bouteille (L)<input type="number" min="0" step="0.1" value={ariBottleVolume} onChange={e=>setAriBottleVolume(e.target.value)}/></label>
+              <label>Pression actuelle (bar)<input type="number" min="0" value={ariPressure} onChange={e=>setAriPressure(e.target.value)}/></label>
+              <label>Réserve à conserver (bar)<input type="number" min="0" value={ariReserve} onChange={e=>setAriReserve(e.target.value)}/></label>
+              <label>Consommation (L/min)<input type="number" min="0" value={ariConsumption} onChange={e=>setAriConsumption(e.target.value)}/></label>
+            </div>
+            <div className="ari-results"><div><span>Air utilisable avant réserve</span><b>{ariUsableAir.toFixed(0)} L</b></div><div className="ari-total"><span>Autonomie théorique</span><strong>{ariFlow>0?ariMinutes+" min "+String(ariSeconds).padStart(2,'0')+" s":"—"}</strong></div></div>
+            <p className="ari-note">Calcul : volume bouteille × (pression actuelle − pression de réserve) ÷ consommation. Exemple de départ : bouteille 6,8 L, 300 bar, réserve 50 bar et consommation 40 L/min. Résultat indicatif : la consommation varie fortement avec l’effort, le stress, la condition physique et les conditions d’intervention. Respectez les alarmes, les consignes de sécurité et les procédures de votre SDIS ; ce calcul ne remplace jamais la gestion opérationnelle de l’autonomie.</p>
+          </div>
           <div className="tool-card loss-card"><div className="tool-title"><div className="quick-icon"><Flame/></div><div><b>Pertes de charge</b><span>Estimation hydraulique des tuyaux</span></div></div>
             <div className="loss-inputs"><label>Diamètre du tuyau<select value={diameter} onChange={e=>{setDiameter(e.target.value);setFlow(String(nominalLoss[e.target.value].flow));}}><option value="45">Ø 45 mm</option><option value="70">Ø 70 mm</option><option value="110">Ø 110 mm</option></select></label><label>Débit (L/min)<input type="number" min="0" value={flow} onChange={e=>setFlow(e.target.value)}/></label><label>Longueur (m)<input type="number" min="0" value={length} onChange={e=>setLength(e.target.value)}/></label><label>Dénivelé (m) <small>(+ montée / − descente)</small><input type="number" value={elevation} onChange={e=>setElevation(e.target.value)}/></label></div>
             <div className="loss-results"><div><span>Perte par frottement</span><b>{frictionLoss.toFixed(2)} bar</b></div><div><span>Correction dénivelé</span><b>{elevationCorrection>=0?'+':''}{elevationCorrection.toFixed(2)} bar</b></div><div className="loss-total"><span>À ajouter à la pression de lance</span><strong>{totalAdditional.toFixed(2)} bar</strong></div></div>
