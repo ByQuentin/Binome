@@ -1,5 +1,5 @@
 const BASE = new URL('./', self.location).pathname;
-const CACHE = 'binome-shell-v4';
+const CACHE = 'binome-shell-v5';
 const CORE = [
   BASE,
   `${BASE}index.html`,
@@ -25,6 +25,7 @@ self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return;
   const url = new URL(event.request.url);
   if (url.origin !== self.location.origin || !url.pathname.startsWith(BASE)) return;
+  if (url.pathname === `${BASE}version.json`) return;
 
   // Network-first prevents an old JS/CSS bundle from surviving a new deployment.
   event.respondWith(
