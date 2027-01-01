@@ -483,7 +483,7 @@ function App() {
       {isInstallableDevice && !installDismissed && <aside className="install-banner" role="region" aria-label="Installer BINÔME">
         <div className="install-app-icon"><img src={`${import.meta.env.BASE_URL}binome-icon.svg`} alt=""/></div>
         <div className="install-banner-copy"><b>Emportez BINÔME partout</b><span>Retrouvez vos outils directement depuis l’écran d’accueil.</span>
-          {showInstallHelp && <small>{isIosDevice ? '${isSafariBrowser ? 'Sur iPhone : appuyez sur Partager dans Safari, puis « Sur l’écran d’accueil » et Ajouter.' : 'Pour installer BINÔME sur iPhone, ouvrez d’abord cette page dans Safari.'}' : 'Dans le menu de votre navigateur, choisissez « Installer l’application » ou « Ajouter à l’écran d’accueil ». '}</small>}
+          {showInstallHelp && <small>{isIosDevice ? (isSafariBrowser ? 'Sur iPhone : appuyez sur Partager dans Safari, puis « Sur l’écran d’accueil » et Ajouter.' : 'Pour installer BINÔME sur iPhone, ouvrez d’abord cette page dans Safari.') : 'Dans le menu de votre navigateur, choisissez « Installer l’application » ou « Ajouter à l’écran d’accueil ». '}</small>}
         </div>
         <div className="install-banner-actions"><button className="install-cta" onClick={()=>void installApp()}>{installPrompt?'Installer':isIosDevice?'Comment faire':'Installer'}</button><button className="install-dismiss" onClick={dismissInstallBanner} aria-label="Fermer le conseil d’installation"><X size={17}/></button></div>
       </aside>}
