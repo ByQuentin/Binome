@@ -133,9 +133,14 @@ function localDateKey() {
 
 function dailyQuestionIndex(dateKey:string,total:number) {
   if(total<=0) return 0;
-  let hash=2166136261;
-  for(let i=0;i<dateKey.length;i++){hash^=dateKey.charCodeAt(i);hash=Math.imul(hash,16777619);}
-  return (hash>>>0)%total;
+  const hashText=(value:string)=>{let hash=2166136261;for(let i=0;i<value.length;i++){hash^=value.charCodeAt(i);hash=Math.imul(hash,16777619);}return hash>>>0;};
+  const [year,month,day]=dateKey.split('-').map(Number);
+  const dayNumber=Math.floor(Date.UTC(year,month-1,day)/86400000);
+  let multiplier=(hashText('binome-daily-'+total)%total)||1;
+  const gcd=(a:number,b:number):number=>b===0?a:gcd(b,a%b);
+  while(gcd(multiplier,total)!==1){multiplier=(multiplier+1)%total;if(multiplier===0)multiplier=1;}
+  const offset=hashText('binome-offset-'+total)%total;
+  return (((dayNumber%total)*multiplier)+offset)%total;
 }
 
 function App() {
