@@ -483,6 +483,11 @@ function App() {
         <div className="intervention-tool-card"><div className="intervention-tool-heading"><Flame/><b>Pertes de charge</b></div><div className="intervention-tool-fields"><label>Diamètre<select value={diameter} onChange={e=>{setDiameter(e.target.value);setFlow(String(nominalLoss[e.target.value].flow));}}><option value="45">45 mm</option><option value="70">70 mm</option><option value="110">110 mm</option></select></label><label>Débit (L/min)<input type="number" min="0" value={flow} onChange={e=>setFlow(e.target.value)}/></label><label>Longueur (m)<input type="number" min="0" value={length} onChange={e=>setLength(e.target.value)}/></label><label>Dénivelé (m)<input type="number" value={elevation} onChange={e=>setElevation(e.target.value)}/></label></div><div className="intervention-loss-result"><span>Perte estimée à ajouter à la pression de lance</span><strong>{totalAdditional.toFixed(2)} bar</strong></div><small className="intervention-tool-note">Estimation indicative hors accessoires. Appliquer les consignes et données validées par votre SDIS.</small></div>
       </section>}
     </main>
+    <div className="intervention-quit-bar">
+      <button className="intervention-quit-btn" onClick={()=>{if(interventionSection==='menu'){setIntervention(false);setInterventionSheet(null);}else{setInterventionSection('menu');setInterventionSheet(null);setQuery('');}}}>
+        {interventionSection==='menu'?'QUITTER LE MODE INTERVENTION':'← RETOUR À L’ACCÈS RAPIDE'}
+      </button>
+    </div>
   </div>;
 
   return <div className="app-shell" data-theme={theme}>

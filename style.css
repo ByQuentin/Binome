@@ -942,3 +942,104 @@ h1,h2,h3,.brand b,.hero h1,.page-heading h1,.detail-head h1{
   .sidebar{padding-bottom:calc(16px + env(safe-area-inset-bottom))}
   .topbar{padding-top:env(safe-area-inset-top)}
 }
+
+
+/* =======================================================================
+   BINÔME — v3 : mise en avant du Mode Intervention + refonte de l'écran
+   ======================================================================= */
+
+/* ---- 1) Accueil : le bandeau devient un vrai point d'appel, pas une ligne discrète ---- */
+.home-intervention-strip{
+  background:linear-gradient(135deg,#b81f2b,#8f1620)!important;
+  border:0!important;border-radius:var(--radius-m)!important;
+  min-height:auto!important;padding:18px 20px!important;gap:16px!important;
+  box-shadow:0 2px 0 var(--safety) inset!important; /* liseré jaune haute visibilité, sobre */
+  position:relative;overflow:hidden;
+}
+.home-intervention-icon{
+  width:48px!important;height:48px!important;background:rgba(255,255,255,.15)!important;
+  color:#fff!important;border-radius:var(--radius-s)!important;
+}
+.home-intervention-copy span{color:#ffd9da!important;font-size:10px!important}
+.home-intervention-copy b{color:#fff!important;font-size:15px!important;font-weight:800!important}
+.home-intervention-strip>button{
+  background:#fff!important;color:#8f1620!important;border:0!important;
+  border-radius:var(--radius-s)!important;font-size:12px!important;font-weight:800!important;
+  padding:12px 16px!important;
+}
+.home-intervention-strip>button:hover{background:#ffe3e4!important}
+/* sur mobile : bandeau pleine largeur, bouton pleine largeur, en dessous du texte */
+@media(max-width:650px){
+  .home-intervention-strip{flex-wrap:wrap;padding:16px}
+  .home-intervention-copy{flex:1 1 100%}
+  .home-intervention-strip>button{width:100%;justify-content:center;min-height:48px;margin-left:0;margin-top:4px}
+}
+
+/* ---- 2) Mode Intervention : écran volontairement plus simple, plus grand, plus contrasté ---- */
+.intervention-shell{background:var(--bg)!important;font-size:16px}
+.intervention-header{background:var(--surface)!important;border-bottom:1px solid var(--line)!important;height:60px!important}
+.intervention-header>span{
+  background:var(--accent);color:#fff;padding:5px 10px;border-radius:var(--radius-s);
+  font-size:9px!important;
+}
+.intervention-content{width:min(560px,100%)!important;padding:20px 16px 110px!important}
+.intervention-intro{margin:0 0 18px!important}
+.intervention-intro span{color:var(--accent)!important}
+.intervention-intro h1{font-size:22px!important;line-height:1.25!important}
+
+/* Grandes cartes d'accès, une par ligne, très lisibles au pouce */
+.intervention-action{
+  min-height:84px!important;border-radius:var(--radius-m)!important;
+  background:var(--surface)!important;border:1px solid var(--line)!important;
+  padding:18px!important;gap:16px!important;
+}
+.intervention-action:active{background:var(--surface-soft)!important;border-color:var(--accent)!important}
+.intervention-action>svg:first-child{width:26px;height:26px}
+.intervention-action b{font-size:16px!important}
+.intervention-action small{font-size:12px!important}
+
+.intervention-warning{
+  background:var(--surface-soft);border:1px solid var(--line);border-radius:var(--radius-s);
+  padding:12px 14px;font-size:11px!important;
+}
+
+/* Recherche et listes de fiches : cible tactile large, une seule colonne */
+.intervention-search{min-height:52px!important;font-size:15px!important}
+.intervention-sheet-list button{min-height:62px!important;padding:14px 16px!important}
+.intervention-sheet-list b{font-size:15px!important}
+.intervention-sheet-body li{font-size:15px!important;padding:14px 4px!important}
+.intervention-back{min-height:44px;font-size:13px!important}
+
+/* Outils : chiffres géants et lisibles (compteur pouls, résultats) */
+.intervention-tool-card{padding:18px!important}
+.intervention-tool-heading{font-size:16px!important}
+.intervention-tool-stats>strong{font-size:40px!important}
+.intervention-tool-stats>span{font-size:20px!important}
+.intervention-tap{min-height:64px!important;font-size:16px!important}
+.intervention-finish{min-height:52px!important}
+.intervention-tool-fields{grid-template-columns:1fr 1fr!important;gap:12px!important}
+.intervention-tool-fields label{font-size:12px!important}
+.intervention-tool-fields input,.intervention-tool-fields select{min-height:48px!important;font-size:15px!important}
+.intervention-loss-result strong{font-size:24px!important}
+
+/* Barre de sortie persistante en bas, à portée de pouce */
+.intervention-content{position:relative}
+.intervention-quit-bar{
+  position:fixed;left:0;right:0;bottom:0;z-index:20;
+  display:flex;justify-content:center;
+  padding:12px 16px calc(12px + env(safe-area-inset-bottom));
+  background:linear-gradient(to top,var(--bg) 60%,transparent);
+}
+
+.intervention-quit-btn{
+  width:100%;max-width:520px;min-height:52px;border:0;border-radius:var(--radius-s);
+  background:var(--surface-raised);border:1px solid var(--line-strong);color:var(--text);
+  font-size:12px;font-weight:800;letter-spacing:.6px;
+}
+.intervention-quit-btn:active{border-color:var(--accent);color:var(--accent)}
+@media(min-width:651px){
+  .intervention-quit-bar{display:none}
+}
+@media(max-width:650px){
+  .intervention-header-actions>button:last-child{display:none}
+}
