@@ -3,7 +3,7 @@ import {
   Activity, ArrowRight, BookOpen, Bookmark, BookmarkCheck, Check, ChevronRight,
   ClipboardList, Clock3, Flame, Gauge, HeartPulse, Home, Info, LogIn, LogOut,
   Menu, Search, Shield, Target, UserRound, Wrench, X, LockKeyhole, Save, Sun, Moon,
-  Brain, Wind, Radio, Car, TreePine, LayoutGrid
+  Brain, Wind, Radio, Car, TreePine
 } from 'lucide-react';
 import { createClient, type SupabaseClient, type User } from '@supabase/supabase-js';
 import EditorPanel from './EditorPanel';
@@ -42,7 +42,7 @@ const initialSheets: Sheet[] = [
   { id:'sr-revision', category:'SECOURS ROUTIER', kind:'Révision', title:'Secours routier — repères', summary:'Les grands points à retenir sur un accident de circulation.', tag:'GDO SR', source:'DGSCGC — GDO Opérations de secours en milieu routier, juillet 2025.', body:['Sécuriser et analyser l’environnement routier avant toute action.','Identifier les véhicules, énergies et risques particuliers, notamment les motorisations alternatives.','Organiser la coordination et les zones de travail selon les consignes opérationnelles.','Adapter la réponse à la situation, aux ressources et aux informations constructeur disponibles.'] },
   { id:'sr-formation', category:'SECOURS ROUTIER', kind:'Formation', title:'Secours routier — analyse et désincarcération', summary:'Comprendre l’environnement, les véhicules et la réponse opérationnelle.', tag:'GDO SR', source:'DGSCGC — GDO Opérations de secours en milieu routier, juillet 2025.', body:['Le secours routier s’analyse dans son environnement global : circulation, infrastructures, météo, véhicules impliqués et risques induits.','Les nouvelles énergies et technologies imposent d’identifier les véhicules et de rechercher les informations fiables propres au modèle.','La stabilisation, l’accès à la victime, la protection des intervenants et la coordination conditionnent la sécurité des opérations.','Les techniques de dégagement et de désincarcération relèvent de formations, d’équipements et de procédures adaptés ; les guides d’intervention d’urgence constructeurs complètent l’analyse.','Le COS construit la réponse selon les spécificités de l’intervention, les ressources disponibles et les doctrines applicables.'] },
   { id:'sr-urgence', category:'SECOURS ROUTIER', kind:'Urgence', title:'Secours routier — sécurisation initiale', summary:'Repères de sécurité et d’organisation à l’arrivée.', tag:'GDO SR', source:'DGSCGC — GDO Opérations de secours en milieu routier, juillet 2025 ; consignes locales prioritaires.', body:['À l’arrivée, appliquer les consignes de protection et apprécier les dangers liés à la circulation et à l’environnement.','Signaler les risques immédiats et demander les moyens ou renforts nécessaires via la chaîne de commandement.','Identifier les véhicules et les énergies sans manipulation hasardeuse ; rechercher les informations disponibles.','Coordonner les actions avec les autres services et adapter le périmètre de sécurité aux consignes du COS.','Ne commencer les opérations techniques qu’avec les compétences, les équipements et les ordres adaptés.'] },
-  { id:'radio-message', category:'DIV', title:'Message radio structuré', summary:'Préparer une transmission courte et compréhensible.', tag:'Communication', body:['Qui appelle et à qui ?','Où se trouve l’équipe ?','Que constate-t-elle ?','Quels moyens ou actions sont nécessaires ?','Faire confirmer les informations importantes.'] }
+  { id:'radio-message', category:'COMMANDEMENT', kind:'Urgence', title:'Message radio structuré', summary:'Préparer une transmission courte et compréhensible.', tag:'Communication', body:['Qui appelle et à qui ?','Où se trouve l’équipe ?','Que constate-t-elle ?','Quels moyens ou actions sont nécessaires ?','Faire confirmer les informations importantes.'] }
 ];
 
 initialSheets.push(...extendedSheets);
@@ -79,7 +79,7 @@ const nav: {label:Page; icon:any}[] = [
 const nominalLoss: Record<string, {flow:number; loss:number}> = {
   '45': {flow:250,loss:1.5}, '70': {flow:500,loss:0.55}, '110': {flow:1000,loss:0.28}
 };
-const APP_VERSION = '0.12.1';
+const APP_VERSION = '0.12.2';
 const supabaseUrl = (import.meta.env.VITE_SUPABASE_URL as string | undefined) || 'https://jmljypcvhxhidmcuecik.supabase.co';
 const supabaseAnonKey = (import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined) || 'sb_publishable_zFNLejwB5eGod9lREqaXlg_uhce60Q_';
 const supabase: SupabaseClient = createClient(supabaseUrl, supabaseAnonKey);
@@ -480,12 +480,11 @@ function App() {
     {key:'VENTILATION',label:'Ventilation',icon:Wind},
     {key:'CIRCULATION',label:'Circulation',icon:HeartPulse},
   ];
-  const autreCatToBlock = (cat:string) => cat==='INCENDIE'?'INCENDIE':cat==='SECOURS ROUTIER'?'SECOURS ROUTIER':cat==='FEUX ESPACES NATURELS'?'FEN':'DIV';
+  const autreCatToBlock = (cat:string) => cat==='INCENDIE'?'INCENDIE':cat==='SECOURS ROUTIER'?'SECOURS ROUTIER':cat==='FEUX ESPACES NATURELS'?'FEN':cat==='COMMANDEMENT'?'COMMANDEMENT':'DIV';
   const autreBlocks: {key:string;label:string;icon:typeof Brain}[] = [
     {key:'INCENDIE',label:'Incendie',icon:Flame},
     {key:'SECOURS ROUTIER',label:'Secours routier',icon:Car},
     {key:'FEN',label:'Feux espaces naturels',icon:TreePine},
-    {key:'DIV',label:'Divers',icon:LayoutGrid},
   ];
   const commandementSheets = sheets.filter(s=>s.category==='COMMANDEMENT' && s.kind==='Urgence');
   const radioSheet = commandementSheets.find(s=>s.title.toLowerCase().includes('transmission')) ?? null;
