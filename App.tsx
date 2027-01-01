@@ -77,7 +77,7 @@ const nav: {label:Page; icon:any}[] = [
 const nominalLoss: Record<string, {flow:number; loss:number}> = {
   '45': {flow:250,loss:1.5}, '70': {flow:500,loss:0.55}, '110': {flow:1000,loss:0.28}
 };
-const APP_VERSION = '0.7.0';
+const APP_VERSION = '0.7.1';
 const supabaseUrl = (import.meta.env.VITE_SUPABASE_URL as string | undefined) || 'https://jmljypcvhxhidmcuecik.supabase.co';
 const supabaseAnonKey = (import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined) || 'sb_publishable_zFNLejwB5eGod9lREqaXlg_uhce60Q_';
 const supabase: SupabaseClient = createClient(supabaseUrl, supabaseAnonKey);
@@ -117,7 +117,6 @@ function App() {
   const [authMessage,setAuthMessage] = useState('');
   const [authBusy,setAuthBusy] = useState(false);
   const [intervention,setIntervention] = useState(false);
-  const [updateAvailable,setUpdateAvailable] = useState(false);
   const [interventionSection,setInterventionSection] = useState<'menu'|'fiches'|'tools'>('menu');
   const [interventionSheet,setInterventionSheet] = useState<Sheet|null>(null);
   const [menuOpen,setMenuOpen] = useState(false);
@@ -167,24 +166,68 @@ function App() {
   }, []);
   useEffect(() => {
     let active = true;
+    let checking = false;
+    let fallbackTimer: number | undefined;
     const checkVersion = async () => {
-      if (!navigator.onLine) return;
+      if (!navigator.onLine || checking) return;
+      checking = true;
       try {
         const response = await fetch(`${import.meta.env.BASE_URL}version.json?check=${Date.now()}`, { cache: 'no-store' });
         if (!response.ok) return;
         const latest = await response.json() as { version?: string };
-        if (!active || !latest.version) return;
+        if (!active || !latest.version || latest.version === APP_VERSION) {
+          if (latest.version === APP_VERSION) sessionStorage.removeItem(`binome-update-attempted-${latest.version}`);
+          return;
+        }
         const currentParts = APP_VERSION.split('.').map(Number);
         const latestParts = latest.version.split('.').map(Number);
         const isNewer = latestParts.some((part, index) => part > (currentParts[index] ?? 0) && latestParts.slice(0, index).every((value, i) => value === (currentParts[i] ?? 0)));
-        setUpdateAvailable(isNewer);
+        if (!isNewer) return;
+
+        const attemptKey = `binome-update-attempted-${latest.version}`;
+        if (sessionStorage.getItem(attemptKey)) return;
+        sessionStorage.setItem(attemptKey, '1');
+
+        const forceReload = () => {
+          const url = new URL(import.meta.env.BASE_URL, window.location.origin);
+          url.searchParams.set('v', latest.version!);
+          window.location.replace(url.toString());
+        };
+
+        if ('serviceWorker' in navigator) {
+          const registration = await navigator.serviceWorker.getRegistration();
+          if (registration) {
+            const onControllerChange = () => {
+              if (fallbackTimer !== undefined) window.clearTimeout(fallbackTimer);
+            };
+            navigator.serviceWorker.addEventListener('controllerchange', onControllerChange, { once: true });
+            fallbackTimer = window.setTimeout(forceReload, 10000);
+            await registration.update();
+            if (registration.waiting) registration.waiting.postMessage({ type: 'SKIP_WAITING' });
+          } else {
+            forceReload();
+          }
+        } else {
+          forceReload();
+        }
       } catch {
-        // Le contrôle de version ne bloque jamais l'application hors connexion.
+        // Une vérification échouée ne bloque jamais l'application, notamment hors connexion.
+      } finally {
+        checking = false;
       }
     };
+
     void checkVersion();
+    const interval = window.setInterval(checkVersion, 60000);
     window.addEventListener('online', checkVersion);
-    return () => { active = false; window.removeEventListener('online', checkVersion); };
+    window.addEventListener('focus', checkVersion);
+    return () => {
+      active = false;
+      window.clearInterval(interval);
+      window.removeEventListener('online', checkVersion);
+      window.removeEventListener('focus', checkVersion);
+      if (fallbackTimer !== undefined) window.clearTimeout(fallbackTimer);
+    };
   }, []);
 
   useEffect(() => {
@@ -378,7 +421,6 @@ function App() {
         <button className="crumb" onClick={()=>go('Accueil')} aria-label="Retour à l’accueil"><img src={`${import.meta.env.BASE_URL}binome-icon.svg`} alt=""/> BINÔME <span>/</span> {page.toUpperCase()}</button>
         <div className="top-actions"><span className="status"><i/> Mode préparation</span><button className="account-btn" onClick={()=>go('Membre')} aria-label="Espace membre">{user?<UserRound size={17}/>:<LogIn size={17}/>}</button></div>
       </header>
-      {updateAvailable && <div className="update-notice"><span>Une nouvelle version de BINÔME est disponible.</span><button onClick={() => window.location.reload()}>ACTUALISER</button></div>}
       {opened ? <section className="content detail-view">
         <button className="back-link" onClick={()=>setOpened(null)}>← Retour aux fiches</button>
         <div className="detail-head"><div><span className="eyebrow">{opened.category}</span><h1>{opened.title}</h1><p>{opened.summary}</p></div>{user&&<button className="save-btn" onClick={()=>void toggleFav(opened.id)}>{favorites.includes(opened.id)?<BookmarkCheck/>:<Bookmark/>}</button>}</div>
