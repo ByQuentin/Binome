@@ -40,21 +40,26 @@ Les fichiers source React restent à la racine du dépôt. Les ressources statiq
 ## Important — contenu opérationnel
 Les fiches et questions présentes sont des exemples pédagogiques généraux. Elles ne remplacent jamais les référentiels, protocoles, consignes ou formations du SDIS. Tout contenu opérationnel doit être vérifié et validé par des personnes compétentes avant utilisation.
 
-## Espace membre (Supabase)
+## Espace membre et profils (Supabase)
 
-L'authentification, les favoris et les réponses quotidiennes utilisent Supabase (offre gratuite possible au démarrage).
+Le projet Supabase **BINÔME** est indépendant de tout autre projet. L'application utilise sa clé publique (publishable), jamais une clé `service_role` dans le navigateur.
 
-1. Créer un projet Supabase.
-2. Dans **SQL Editor**, exécuter le contenu de `supabase/schema.sql`.
-3. Récupérer l'URL du projet et la clé publique (anon/publishable) dans **Project Settings → API**.
-4. Dans Supabase, ouvrir **Authentication → URL Configuration** et définir le Site URL et l'URL de redirection sur `https://byquentin.github.io/Binome/`.
-5. Dans GitHub, ouvrir **Settings → Secrets and variables → Actions → Variables** et créer :
-   - `VITE_SUPABASE_URL` : URL du projet Supabase.
-   - `VITE_SUPABASE_ANON_KEY` : clé publique anon/publishable.
-6. Relancer le workflow GitHub Pages.
+Le schéma complet est disponible dans `supabase/schema.sql`. Il comprend :
+- les profils liés aux comptes Auth ;
+- les rôles `admin`, `editeur`, `vip`, `pompier`, `association` et `civil` ;
+- les favoris et les réponses quotidiennes ;
+- des politiques RLS limitant les accès aux données du membre.
 
-Pour un lancement local, copier `.env.example` vers `.env.local` et renseigner les deux valeurs avant `npm run dev`.
+À l'inscription, seuls les profils **Pompier**, **Association** et **Civil** sont proposés. Les rôles Admin, Éditeur et VIP sont réservés à une attribution de confiance. Le déclencheur côté base refuse toute tentative de s'inscrire directement avec un rôle privilégié.
 
-La clé publique Supabase est prévue pour être exposée dans l'application web : la sécurité des données repose sur les politiques RLS du schéma SQL. Ne jamais intégrer une clé `service_role` dans le navigateur.
+### Configuration Auth
 
-<!-- BINÔME 0.3.1 deployment refresh -->
+Dans Supabase, ouvrir **Authentication → URL Configuration** et définir :
+- **Site URL** : `https://byquentin.github.io/Binome/`
+- **Redirect URLs** : ajouter `https://byquentin.github.io/Binome/**`
+
+Pour un lancement local, copier `.env.example` vers `.env.local`. Les variables `VITE_SUPABASE_URL` et `VITE_SUPABASE_ANON_KEY` permettent de remplacer la configuration publique BINÔME par défaut. Utiliser uniquement une clé publique `sb_publishable_...` ou une ancienne clé `anon`, jamais une clé `service_role`.
+
+### Déploiement GitHub Pages
+
+Le workflow `.github/workflows/deploy.yml` construit l'application et la publie sur GitHub Pages. Les variables de dépôt `VITE_SUPABASE_URL` et `VITE_SUPABASE_ANON_KEY` peuvent être définies dans **Settings → Secrets and variables → Actions → Variables** si l'on souhaite remplacer les valeurs publiques par défaut.
