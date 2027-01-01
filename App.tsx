@@ -6,6 +6,7 @@ import {
 } from 'lucide-react';
 import { createClient, type SupabaseClient, type User } from '@supabase/supabase-js';
 import EditorPanel from './EditorPanel';
+import { extendedSheets } from './library';
 
 type Page = 'Accueil' | 'Fiches' | 'Outils' | 'Quiz' | 'Favoris' | 'Membre' | 'Édition';
 type Sheet = { id: string; category: string; title: string; summary: string; body: string[]; tag: string; kind?: 'Révision' | 'Formation' | 'Urgence' | null; source?: string | null };
@@ -42,6 +43,8 @@ const initialSheets: Sheet[] = [
   { id:'radio-message', category:'DIV', title:'Message radio structuré', summary:'Préparer une transmission courte et compréhensible.', tag:'Communication', body:['Qui appelle et à qui ?','Où se trouve l’équipe ?','Que constate-t-elle ?','Quels moyens ou actions sont nécessaires ?','Faire confirmer les informations importantes.'] }
 ];
 
+initialSheets.push(...extendedSheets);
+
 const quizSets: Record<string, QuizQuestion[]> = {
   'SUAP': [
     { id:'suap-1', q:'Lors d’une suspicion d’AVC, quelle information temporelle faut-il rechercher ?', answers:['L’heure du dernier repas','L’heure de début des signes ou la dernière heure connue sans symptôme','L’heure d’arrivée des secours'], correct:1, explain:'La notion de temps est déterminante pour l’évaluation et l’orientation. Appliquez le référentiel et les protocoles en vigueur.' },
@@ -74,7 +77,7 @@ const nav: {label:Page; icon:any}[] = [
 const nominalLoss: Record<string, {flow:number; loss:number}> = {
   '45': {flow:250,loss:1.5}, '70': {flow:500,loss:0.55}, '110': {flow:1000,loss:0.28}
 };
-const APP_VERSION = '0.5.0';
+const APP_VERSION = '0.7.0';
 const supabaseUrl = (import.meta.env.VITE_SUPABASE_URL as string | undefined) || 'https://jmljypcvhxhidmcuecik.supabase.co';
 const supabaseAnonKey = (import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined) || 'sb_publishable_zFNLejwB5eGod9lREqaXlg_uhce60Q_';
 const supabase: SupabaseClient = createClient(supabaseUrl, supabaseAnonKey);
@@ -227,6 +230,7 @@ function App() {
 
   const today = localDateKey();
   const categories = Object.keys(quizSetsState);
+  const sheetCategories = useMemo(() => ['TOUT', ...Array.from(new Set(sheets.map(s=>s.category))).sort((a,b)=>a.localeCompare(b,'fr'))],[sheets]);
   const dailyQuestions = useMemo(() => Object.values(quizSetsState).flat(),[quizSetsState]);
   const dailyQuestion = dailyQuestions.length ? dailyQuestions[Number(today.replaceAll('-',''))%dailyQuestions.length] : Object.values(quizSets)[0][0];
   const dailyPoints = dailyAnswer?.points ?? 0;
@@ -366,7 +370,7 @@ function App() {
       {nav.map(({label,icon:Icon})=><button key={label} className={`nav-item ${page===label?'active':''}`} onClick={()=>go(label)}><Icon size={18}/>{label}<ChevronRight size={15} className="nav-arrow"/></button>)}
       <button className="nav-item member-nav" onClick={()=>go('Membre')}><UserRound size={18}/>{user?'Mon compte':'Espace membre'}<ChevronRight size={15} className="nav-arrow"/></button>
       {(profile?.role==='admin'||profile?.role==='editeur')&&<button className={`nav-item ${page==='Édition'?'active':''}`} onClick={()=>go('Édition')}><Shield size={18}/>Espace édition<ChevronRight size={15} className="nav-arrow"/></button>}
-      <div className="sidebar-bottom"><div className="offline"><span className="online-dot"/> Base locale active</div><small>VERSION 0.5.0</small></div>
+      <div className="sidebar-bottom"><div className="offline"><span className="online-dot"/> Base locale active</div><small>VERSION 0.7.0</small></div>
     </aside>
     <main className="main">
       <header className="topbar">
@@ -397,7 +401,7 @@ function App() {
       {(page==='Fiches'||page==='Favoris') && <section className="content">
         <div className="page-heading"><span className="eyebrow">BASE DE CONNAISSANCES</span><h1>{page==='Favoris'?'Vos favoris':'Fiches mémo'}</h1><p>Retrouvez rapidement les repères classés par domaine.</p></div>
         <div className="search-wrap"><Search size={18}/><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Rechercher une fiche, un thème…"/>{query&&<button onClick={()=>setQuery('')}><X size={16}/></button>}</div>
-        {page==='Fiches'&&<div className="chips">{['TOUT','SUAP','INCENDIE','SECOURS ROUTIER','DIV'].map(c=><button key={c} className={category===c?'selected':''} onClick={()=>setCategory(c)}>{c}</button>)}</div>}
+        {page==='Fiches'&&<div className="chips">{sheetCategories.map(c=><button key={c} className={category===c?'selected':''} onClick={()=>setCategory(c)}>{c}</button>)}</div>}
         {page==='Fiches'&&<div className="suap-mode-switch" role="group" aria-label="Mode de consultation des fiches"><button className={sheetMode==='Révision'?'selected revision':''} onClick={()=>setSheetMode('Révision')}><b>Révision</b><small>Mémoriser l’essentiel</small></button><button className={sheetMode==='Formation'?'selected formation':''} onClick={()=>setSheetMode('Formation')}><b>Formation</b><small>Comprendre et approfondir</small></button><button className={sheetMode==='Urgence'?'selected situation':''} onClick={()=>setSheetMode('Urgence')}><b>Urgence</b><small>Agir et retrouver les réflexes</small></button></div>}<div className="result-count">{filtered.length} FICHE{filtered.length>1?'S':''}</div>
         <div className="sheet-list">{filtered.map(s=><SheetRow key={s.id} sheet={s} onOpen={setOpened} saved={favorites.includes(s.id)} onSave={toggleFav} canSave={!!user}/>)}
           {filtered.length===0&&<div className="empty"><Bookmark size={26}/><b>Aucun résultat</b><span>Essayez un autre mot-clé ou une autre catégorie.</span></div>}
