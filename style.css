@@ -1229,3 +1229,13 @@ h1,h2,h3,.brand b,.hero h1,.page-heading h1,.detail-head h1{
 [data-theme="light"] .detail-card>.sheet-rich-content p,[data-theme="light"] .detail-card>.sheet-rich-content li{color:#303b48}
 [data-theme="light"] .detail-card>.sheet-rich-content h2,[data-theme="light"] .detail-card>.sheet-rich-content h3{color:#202833}
 @media(max-width:560px){.editor-format-tools{gap:4px;padding:7px}.editor-format-tools button{width:32px;height:31px}.sheet-rich-content{font-size:14px;gap:13px}.sheet-rich-content h2{font-size:17px}.detail-card>.sheet-rich-content p,.detail-card>.sheet-rich-content li{font-size:14px}}
+
+
+/* Sélecteur des deux versions d'une fiche dans l'administration */
+.editor-kind-picker{display:flex;flex-direction:column;gap:8px;min-width:0}
+.editor-kind-picker>span{font-size:12px;font-weight:700;color:var(--muted,#858585)}
+.editor-kind-picker>div{display:grid;grid-template-columns:1fr 1fr;gap:7px}
+.editor-kind-picker button{min-height:42px;padding:9px 12px;border:1px solid var(--border,#dedbd4);border-radius:9px;background:var(--surface,#fff);color:var(--text,#222);font:inherit;font-size:13px;font-weight:700;cursor:pointer;transition:background .15s,border-color .15s,color .15s}
+.editor-kind-picker button.active{border-color:var(--red,#c93434);background:rgba(195,48,48,.09);color:var(--red,#c93434)}
+.editor-kind-picker button:hover{border-color:var(--red,#c93434)}
+@media(max-width:620px){.editor-kind-picker>div{grid-template-columns:1fr 1fr}}

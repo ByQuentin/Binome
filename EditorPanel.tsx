@@ -108,12 +108,37 @@ export default function EditorPanel({supabase,isAdmin,currentUserId,onContentCha
   };
 
   const selectSheet = (s:Sheet) => {setSelectedSheet(s.id);setSheetDraft({...s,body:[...s.body]});setPreviewContent(false);setError('');setMessage('');};
+  const selectSheetGroup = (group:{variants:Sheet[]}) => {
+    const chosen=group.variants.find(s=>s.kind==='Urgence')??group.variants.find(s=>s.kind==='Formation')??group.variants[0];
+    if(chosen) selectSheet(chosen);
+  };
+  const switchSheetKind = (kind:'Formation'|'Urgence') => {
+    const existing=sheets.find(s=>s.category===sheetDraft.category&&s.title===sheetDraft.title&&s.kind===kind);
+    if(existing){selectSheet(existing);return;}
+    setSelectedSheet(null);
+    setSheetDraft({...sheetDraft,id:'',kind});
+    setPreviewContent(false);
+    setError('');
+    setMessage('');
+  };
   const selectQuestion = (q:Question) => {setSelectedQuestion(q.id);setQuestionDraft({...q,answers:[...q.answers]});setError('');setMessage('');};
   const selectMember = (m:Member) => {setSelectedMember(m.id);setMemberDraft({...m});setError('');setMessage('');};
 
+  const sheetGroups = sheets.filter(s=>s.kind!=='Révision').reduce((groups,s)=>{
+    const key=s.category+'::'+s.title;
+    const group=groups.find(item=>item.key===key);
+    if(group) group.variants.push(s);
+    else groups.push({key,title:s.title,category:s.category,summary:s.summary,variants:[s]});
+    return groups;
+  },[] as Array<{key:string;title:string;category:string;summary:string;variants:Sheet[]}>).sort((a,b)=>a.title.localeCompare(b.title,'fr'));
+  const filteredSheetGroups=sheetGroups.filter(group=>
+    (group.title+' '+group.category+' '+group.summary).toLowerCase().includes(search.toLowerCase())&&
+    (categoryFilter==='Toutes'||group.category===categoryFilter)
+  );
+
   return <section className="content editor-content">
     <div className="admin-heading"><div><span className="eyebrow red">BINÔME / ADMINISTRATION</span><h1>Centre d’administration</h1><p>Gérez les contenus et les accès de la communauté.</p></div><div className="admin-heading-mark"><Shield size={22}/><span>ZONE PRIVÉE</span></div></div>
-    <div className="admin-overview"><div><span>FICHES</span><b>{sheets.length}</b><small>Contenus publiés</small></div><div><span>QUESTIONS</span><b>{questions.length}</b><small>Quiz disponibles</small></div><div><span>MEMBRES</span><b>{members.length}</b><small>Comptes enregistrés</small></div></div>
+    <div className="admin-overview"><div><span>FICHES</span><b>{sheetGroups.length}</b><small>Sujets disponibles</small></div><div><span>QUESTIONS</span><b>{questions.length}</b><small>Quiz disponibles</small></div><div><span>MEMBRES</span><b>{members.length}</b><small>Comptes enregistrés</small></div></div>
     <div className="editor-tabs">
       <button className={tab==='Fiches'?'active':''} onClick={()=>{setTab('Fiches');setError('');setMessage('');}}><BookOpen size={17}/> Fiches</button>
       <button className={tab==='Quiz'?'active':''} onClick={()=>{setTab('Quiz');setError('');setMessage('');}}><ClipboardList size={17}/> Quiz</button>
@@ -121,10 +146,10 @@ export default function EditorPanel({supabase,isAdmin,currentUserId,onContentCha
     </div>
     {error&&<div className="editor-alert error">{error}</div>}{message&&<div className="editor-alert success">{message}</div>}
     {tab==='Fiches'&&<div className="editor-layout">
-      <div className="editor-list-panel editor-sheet-library"><div className="editor-panel-head"><div><span className="eyebrow">BIBLIOTHÈQUE</span><b>Toutes les fiches</b></div><button className="editor-add" onClick={()=>{setSelectedSheet(null);setSheetDraft(emptySheet());setPreviewContent(false);setError('');setMessage('');}}><Plus size={16}/> Nouvelle fiche</button></div><div className="editor-search-wrap"><Search size={16}/><input className="editor-search" value={search} onChange={e=>setSearch(e.target.value)} placeholder="Titre, mot-clé…"/></div><label className="editor-filter-label">Filtrer par catégorie<select value={categoryFilter} onChange={e=>setCategoryFilter(e.target.value)}><option value="Toutes">Toutes les catégories</option>{sheetCategories.map(c=><option key={c} value={c}>{c}</option>)}</select></label><div className="editor-list-count">{sheets.filter(s=>(s.title+' '+s.category+' '+s.summary).toLowerCase().includes(search.toLowerCase())&&(categoryFilter==='Toutes'||s.category===categoryFilter)).length} fiche(s) affichée(s) · tri alphabétique</div><div className="editor-items">{sheets.filter(s=>(s.title+' '+s.category+' '+s.summary).toLowerCase().includes(search.toLowerCase())&&(categoryFilter==='Toutes'||s.category===categoryFilter)).sort((a,b)=>a.title.localeCompare(b.title,'fr')).map(s=><button key={s.id} className={selectedSheet===s.id?'selected':''} onClick={()=>selectSheet(s)}><span className="editor-item-icon"><FileText size={16}/></span><span className="editor-item-copy"><b>{s.title}</b><small><Tag size={11}/>{s.category}{s.kind?' · '+s.kind:''}</small></span><span className="editor-item-arrow">›</span></button>)}</div></div>
+      <div className="editor-list-panel editor-sheet-library"><div className="editor-panel-head"><div><span className="eyebrow">BIBLIOTHÈQUE</span><b>Toutes les fiches</b></div><button className="editor-add" onClick={()=>{setSelectedSheet(null);setSheetDraft(emptySheet());setPreviewContent(false);setError('');setMessage('');}}><Plus size={16}/> Nouvelle fiche</button></div><div className="editor-search-wrap"><Search size={16}/><input className="editor-search" value={search} onChange={e=>setSearch(e.target.value)} placeholder="Titre, mot-clé…"/></div><label className="editor-filter-label">Filtrer par catégorie<select value={categoryFilter} onChange={e=>setCategoryFilter(e.target.value)}><option value="Toutes">Toutes les catégories</option>{sheetCategories.map(c=><option key={c} value={c}>{c}</option>)}</select></label><div className="editor-list-count">{filteredSheetGroups.length} fiche(s) affichée(s) · tri alphabétique</div><div className="editor-items">{filteredSheetGroups.map(group=><button key={group.key} className={group.variants.some(s=>s.id===selectedSheet)||(!selectedSheet&&sheetDraft.title===group.title&&sheetDraft.category===group.category)?'selected':''} onClick={()=>selectSheetGroup(group)}><span className="editor-item-icon"><FileText size={16}/></span><span className="editor-item-copy"><b>{group.title}</b><small><Tag size={11}/>{group.category} · {group.variants.map(s=>s.kind||'Classique').join(' / ')}</small></span><span className="editor-item-arrow">›</span></button>)}</div></div>
       <form className="editor-form editor-sheet-editor" onSubmit={saveSheet}><div className="editor-form-head"><div><span className="eyebrow">{selectedSheet?'ÉDITION DU CONTENU':'NOUVEAU CONTENU'}</span><h2>{selectedSheet?'Modifier la fiche':'Créer une fiche'}</h2><p>Les champs essentiels sont regroupés pour une saisie rapide.</p></div>{selectedSheet&&<button type="button" className="editor-delete" onClick={()=>void deleteSheet(selectedSheet)} disabled={busy} title="Supprimer la fiche"><Trash2 size={16}/></button>}</div>
         <div className="editor-form-section"><div className="editor-section-title"><span>01</span><div><b>Identification</b><small>Classement et informations principales</small></div></div>
-          <div className="editor-field-grid"><label>Catégorie <select required value={sheetDraft.category} onChange={e=>setSheetDraft({...sheetDraft,category:e.target.value})}>{sheetCategories.map(c=><option key={c} value={c}>{c}</option>)}</select></label><label>Type de fiche <select value={sheetDraft.kind??''} onChange={e=>setSheetDraft({...sheetDraft,kind:(e.target.value||null) as Sheet['kind']})}><option value="">Fiche classique</option><option value="Révision">Révision</option><option value="Formation">Formation</option><option value="Urgence">Urgence</option></select></label></div>
+          <div className="editor-field-grid"><label>Catégorie <select required value={sheetDraft.category} onChange={e=>setSheetDraft({...sheetDraft,category:e.target.value})}>{sheetCategories.map(c=><option key={c} value={c}>{c}</option>)}</select></label><div className="editor-kind-picker"><span>Version à modifier</span><div><button type="button" className={sheetDraft.kind==='Formation'?'active':''} onClick={()=>switchSheetKind('Formation')}>Formation</button><button type="button" className={sheetDraft.kind==='Urgence'?'active':''} onClick={()=>switchSheetKind('Urgence')}>Urgence</button></div></div></div>
           <label>Titre de la fiche<input required maxLength={120} value={sheetDraft.title} onChange={e=>setSheetDraft({...sheetDraft,title:e.target.value})} placeholder="Ex. : Reconnaissance initiale"/></label>
           <label>Résumé <small>Phrase courte affichée dans la bibliothèque</small><input maxLength={220} value={sheetDraft.summary} onChange={e=>setSheetDraft({...sheetDraft,summary:e.target.value})} placeholder="Décrivez le contenu en quelques mots"/></label>
           <p className="editor-auto-sort-note">Les fiches sont classées automatiquement par ordre alphabétique du titre.</p>

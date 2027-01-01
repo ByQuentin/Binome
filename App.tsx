@@ -80,7 +80,7 @@ const nav: {label:Page; icon:any}[] = [
 const nominalLoss: Record<string, {flow:number; loss:number}> = {
   '45': {flow:250,loss:1.5}, '70': {flow:500,loss:0.55}, '110': {flow:1000,loss:0.28}
 };
-const APP_VERSION = '0.13.0';
+const APP_VERSION = '0.14.0';
 const supabaseUrl = (import.meta.env.VITE_SUPABASE_URL as string | undefined) || 'https://jmljypcvhxhidmcuecik.supabase.co';
 const supabaseAnonKey = (import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined) || 'sb_publishable_zFNLejwB5eGod9lREqaXlg_uhce60Q_';
 const supabase: SupabaseClient = createClient(supabaseUrl, supabaseAnonKey);
@@ -109,9 +109,9 @@ function App() {
   const [isIosDevice,setIsIosDevice] = useState(false);
   const [query,setQuery] = useState('');
   const [category,setCategory] = useState('TOUT');
-  const [sheetMode,setSheetMode] = useState<'Révision'|'Formation'|'Urgence'>('Urgence');
+  const [sheetMode,setSheetMode] = useState<'Formation'|'Urgence'>('Urgence');
   const [favorites,setFavorites] = useState<string[]>([]);
-  const [sheets,setSheets] = useState<Sheet[]>(initialSheets);
+  const [sheets,setSheets] = useState<Sheet[]>(initialSheets.filter(s=>s.kind!=='Révision'));
   const [quizSetsState,setQuizSetsState] = useState<Record<string,QuizQuestion[]>>(quizSets);
   const [opened,setOpened] = useState<Sheet|null>(null);
   const [quizCategory,setQuizCategory] = useState<string|null>(null);
@@ -204,7 +204,7 @@ function App() {
       supabase.from('quiz_questions').select('*').order('sort_order')
     ]);
     if (!sheetResult.error && sheetResult.data?.length) {
-      setSheets(sheetResult.data.map((row:any)=>({...row,body:Array.isArray(row.body)?row.body:[]})) as Sheet[]);
+      setSheets(sheetResult.data.filter((row:any)=>row.kind!=='Révision').map((row:any)=>({...row,body:Array.isArray(row.body)?row.body:[]})) as Sheet[]);
     }
     if (!quizResult.error && quizResult.data?.length) {
       const grouped:Record<string,QuizQuestion[]> = {};
@@ -575,7 +575,7 @@ function App() {
       {opened ? <section className="content detail-view">
         <button className="back-link" onClick={()=>setOpened(null)}>← Retour aux fiches</button>
         <div className="detail-head"><div><span className="eyebrow">{opened.category}</span><h1>{opened.title}</h1><p>{opened.summary}</p></div>{user&&<button className="save-btn" onClick={()=>void toggleFav(opened.id)}>{favorites.includes(opened.id)?<BookmarkCheck/>:<Bookmark/>}</button>}</div>
-        <div className="detail-card"><div className="card-kicker"><ClipboardList size={16}/> {opened.kind==='Urgence'?'CONDUITE À TENIR':opened.kind==='Formation'?'COMPRENDRE & APPROFONDIR':opened.kind==='Révision'?'RÉVISION & MÉMORISATION':'POINTS CLÉS'}</div><SheetContent body={opened.body}/>{opened.source&&<p className="suap-source">Référence : {opened.source}</p>}</div>
+        <div className="detail-card"><div className="card-kicker"><ClipboardList size={16}/> {opened.kind==='Urgence'?'CONDUITE À TENIR':opened.kind==='Formation'?'COMPRENDRE & APPROFONDIR':'POINTS CLÉS'}</div><SheetContent body={opened.body}/>{opened.source&&<p className="suap-source">Référence : {opened.source}</p>}</div>
         <div className="notice"><Info size={18}/><p><b>Information de formation.</b> Cette fiche est un aide-mémoire général. Elle ne remplace ni les référentiels, ni les protocoles, ni les ordres opérationnels de votre SDIS. Faites valider les contenus avant tout usage opérationnel.</p></div>
       </section> : <>
       {page==='Édition' && profile && (profile.role==='admin'||profile.role==='editeur') && <EditorPanel supabase={supabase} isAdmin={profile.role==='admin'} currentUserId={user?.id??''} onContentChanged={refreshContent}/>}
@@ -623,7 +623,7 @@ function App() {
         <div className="page-heading"><span className="eyebrow">BASE DE CONNAISSANCES</span><h1>{page==='Favoris'?'Vos favoris':'Fiches mémo'}</h1><p>Retrouvez rapidement les repères classés par domaine.</p></div>
         <div className="search-wrap"><Search size={18}/><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Rechercher une fiche, un thème…"/>{query&&<button onClick={()=>setQuery('')}><X size={16}/></button>}</div>
         {page==='Fiches'&&<div className="chips">{sheetCategories.map(c=><button key={c} className={category===c?'selected':''} onClick={()=>setCategory(c)}>{c}</button>)}</div>}
-        {page==='Fiches'&&<div className="suap-mode-switch" role="group" aria-label="Mode de consultation des fiches"><button className={sheetMode==='Révision'?'selected revision':''} onClick={()=>setSheetMode('Révision')}><b>Révision</b><small>Mémoriser l’essentiel</small></button><button className={sheetMode==='Formation'?'selected formation':''} onClick={()=>setSheetMode('Formation')}><b>Formation</b><small>Comprendre et approfondir</small></button><button className={sheetMode==='Urgence'?'selected situation':''} onClick={()=>setSheetMode('Urgence')}><b>Urgence</b><small>Agir et retrouver les réflexes</small></button></div>}<div className="result-count">{filtered.length} FICHE{filtered.length>1?'S':''}</div>
+        {page==='Fiches'&&<div className="suap-mode-switch" role="group" aria-label="Mode de consultation des fiches"><button className={sheetMode==='Formation'?'selected formation':''} onClick={()=>setSheetMode('Formation')}><b>Formation</b><small>Comprendre et approfondir</small></button><button className={sheetMode==='Urgence'?'selected situation':''} onClick={()=>setSheetMode('Urgence')}><b>Urgence</b><small>Retrouver les réflexes essentiels</small></button></div>}<div className="result-count">{filtered.length} FICHE{filtered.length>1?'S':''}</div>
         <div className="sheet-list">{filtered.map(s=><SheetRow key={s.id} sheet={s} onOpen={setOpened} saved={favorites.includes(s.id)} onSave={toggleFav} canSave={!!user}/>)}
           {filtered.length===0&&<div className="empty"><Bookmark size={26}/><b>Aucun résultat</b><span>Essayez un autre mot-clé ou une autre catégorie.</span></div>}
         </div>
