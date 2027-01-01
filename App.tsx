@@ -637,7 +637,11 @@ function App() {
     setDeleteBusy(true);setSettingsMessage('');
     const {data,error}=await supabase.functions.invoke('delete-account',{body:{confirmation:'SUPPRIMER MON COMPTE'}});
     setDeleteBusy(false);
-    if(error||!data?.success){setSettingsMessage(data?.error??error?.message??'La suppression du compte a échoué.');return;}
+    if(error||!data?.success){
+      let detail=data?.error??error?.message??'La suppression du compte a échoué.';
+      try { if(error && 'context' in error && error.context instanceof Response) { const payload=await error.context.clone().json(); detail=payload?.error??detail; } } catch { /* Le message générique reste disponible. */ }
+      setSettingsMessage(detail);return;
+    }
     await supabase.auth.signOut({scope:'local'});
     setUser(null);setProfile(null);setFavorites([]);setDailyAnswer(null);setTotalPoints(0);setDeleteConfirmText('');
     setAuthMessage('Votre compte BINÔME a été supprimé.');setPage('Membre');
