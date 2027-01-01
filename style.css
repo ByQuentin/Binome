@@ -1239,3 +1239,14 @@ h1,h2,h3,.brand b,.hero h1,.page-heading h1,.detail-head h1{
 .editor-kind-picker button.active{border-color:var(--red,#c93434);background:rgba(195,48,48,.09);color:var(--red,#c93434)}
 .editor-kind-picker button:hover{border-color:var(--red,#c93434)}
 @media(max-width:620px){.editor-kind-picker>div{grid-template-columns:1fr 1fr}}
+
+
+/* Choix du mode directement depuis une fiche */
+.detail-mode-switch{display:flex;gap:8px;margin:18px 0 0;max-width:760px;padding:4px;border:1px solid var(--line,#343943);border-radius:12px;background:var(--surface-soft,#20242c)}
+.detail-mode-switch button{flex:1;min-height:42px;border:1px solid transparent;border-radius:8px;background:transparent;color:var(--text-muted,#aab0ba);font:800 12px ui-sans-serif,system-ui,sans-serif;cursor:pointer;transition:background .15s ease,border-color .15s ease,color .15s ease}
+.detail-mode-switch button.selected.formation{background:rgba(74,125,184,.18);border-color:#4a7db8;color:var(--text,#f3f4f6)}
+.detail-mode-switch button.selected.situation{background:rgba(208,38,47,.16);border-color:var(--accent,#c83240);color:var(--text,#f3f4f6)}
+[data-theme="light"] .detail-mode-switch{background:#f1e9df;border-color:#e4dccb}
+[data-theme="light"] .detail-mode-switch button{color:#81796d}
+[data-theme="light"] .detail-mode-switch button.selected.formation{background:#edf3fb;border-color:#a9bddb;color:#345477}
+[data-theme="light"] .detail-mode-switch button.selected.situation{background:#fbeaec;border-color:#d78a92;color:#8f2632}
