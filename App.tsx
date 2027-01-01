@@ -726,8 +726,8 @@ function App() {
       {(interventionSection==='fiches-suap'||interventionSection==='fiches-autre')&&<section className="intervention-section">
         {!interventionSheet && <button className="intervention-back" onClick={goInterventionMenu}>← Retour à l’accueil intervention</button>}
         <div className="intervention-intro"><span>{interventionSection==='fiches-suap'?'FICHES MÉMO · SUAP':'FICHES MÉMO · AUTRE'}</span><h1>{interventionSheet?interventionSheet.title:interventionBlock?interventionBlock:'Choisir une catégorie'}</h1></div>
-        {interventionSheet ? <><button className="intervention-back" onClick={()=>setInterventionSheet(null)}>← Retour aux fiches</button><p className="intervention-sheet-summary">{interventionSheet.summary}</p><SheetContent body={interventionSheet.body} className="intervention-sheet-body"/></>
-        : <>
+        {interventionSheet ? <div className="intervention-open-sheet"><button className="intervention-back" onClick={()=>setInterventionSheet(null)}>← Retour aux fiches</button><p className="intervention-sheet-summary">{interventionSheet.summary}</p><SheetContent body={interventionSheet.body} className="intervention-sheet-body"/></div>
+        : <div className="intervention-browser">
           <div className="intervention-library-tools">
             <input className="intervention-search" value={query} onChange={e=>setQuery(e.target.value)} placeholder="Rechercher une fiche…"/>
             <div className="intervention-filter-row" aria-label="Filtrer les fiches par catégorie">
@@ -742,7 +742,7 @@ function App() {
             const matchesSearch = `${s.title} ${s.summary} ${s.category}`.toLowerCase().includes(query.toLowerCase());
             return s.kind === 'Urgence' && matchesCategory && matchesSearch;
           }).sort((a,b)=>a.title.localeCompare(b.title,'fr')).map(s=><button key={s.id} onClick={()=>setInterventionSheet(s)}><span><small>{s.category}</small><b>{s.title}</b><em>{s.summary}</em></span><ChevronRight/></button>)}</div>
-        </>
+        </div>}
       </section>}
       {interventionSection==='commandement'&&<section className="intervention-section">
         {!interventionSheet && <button className="intervention-back" onClick={goInterventionMenu}>← Retour à l’accueil intervention</button>}
