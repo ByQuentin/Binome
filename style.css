@@ -383,3 +383,22 @@ html[data-theme="light"],html[data-theme="light"] body{background:#f2f4f7;color:
   .install-banner-actions{gap:2px}
   .install-cta{padding:8px}
 }
+
+
+/* Fenêtre d'installation BINÔME */
+.install-help-backdrop{position:fixed;inset:0;z-index:100;display:grid;place-items:center;padding:20px;background:#080b10b8;backdrop-filter:blur(5px)}
+.install-help-dialog{position:relative;width:min(420px,100%);padding:28px;border:1px solid #414957;border-radius:16px;background:#171c24;color:#f1f3f6;box-shadow:0 24px 70px #0008}
+.install-help-close{position:absolute;top:12px;right:12px;width:34px;height:34px;display:grid;place-items:center;border:0;border-radius:8px;background:#272e39;color:#b9c2ce;cursor:pointer}
+.install-help-icon{width:54px;height:54px;margin-bottom:18px;border-radius:12px;overflow:hidden}
+.install-help-icon img{width:100%;height:100%;object-fit:cover}
+.install-help-dialog h2{margin:0 0 10px;font-size:22px;letter-spacing:-.5px}
+.install-help-dialog p{margin:0 0 14px;color:#b9c2ce;font-size:13px;line-height:1.6}
+.install-help-dialog ol{margin:0 0 22px;padding-left:21px;color:#dce1e8;font-size:13px;line-height:1.8}
+.install-help-dialog li{padding-left:3px;margin:5px 0}
+.install-help-dialog b{color:#fff}
+.install-help-done{width:100%;padding:12px;border:0;border-radius:9px;background:#c83240;color:#fff;font-size:13px;font-weight:800;cursor:pointer}
+[data-theme="light"] .install-help-dialog{background:#fff;border-color:#dce2e8;color:#202833}
+[data-theme="light"] .install-help-close{background:#f0f2f5;color:#536071}
+[data-theme="light"] .install-help-dialog p{color:#667383}
+[data-theme="light"] .install-help-dialog ol{color:#303b48}
+[data-theme="light"] .install-help-dialog b{color:#202833}
