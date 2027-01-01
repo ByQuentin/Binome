@@ -121,7 +121,7 @@ const nav: {label:Page; icon:any}[] = [
 const nominalLoss: Record<string, {flow:number; loss:number}> = {
   '45': {flow:250,loss:1.5}, '70': {flow:500,loss:0.55}, '110': {flow:1000,loss:0.28}
 };
-const APP_VERSION = '0.16.0';
+const APP_VERSION = '0.17.0';
 const supabaseUrl = (import.meta.env.VITE_SUPABASE_URL as string | undefined) || 'https://jmljypcvhxhidmcuecik.supabase.co';
 const supabaseAnonKey = (import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined) || 'sb_publishable_zFNLejwB5eGod9lREqaXlg_uhce60Q_';
 const supabase: SupabaseClient = createClient(supabaseUrl, supabaseAnonKey);
@@ -129,6 +129,13 @@ const supabase: SupabaseClient = createClient(supabaseUrl, supabaseAnonKey);
 function localDateKey() {
   const d = new Date();
   return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');
+}
+
+function dailyQuestionIndex(dateKey:string,total:number) {
+  if(total<=0) return 0;
+  let hash=2166136261;
+  for(let i=0;i<dateKey.length;i++){hash^=dateKey.charCodeAt(i);hash=Math.imul(hash,16777619);}
+  return (hash>>>0)%total;
 }
 
 function App() {
@@ -254,6 +261,7 @@ function App() {
         if (!grouped[row.category]) grouped[row.category]=[];
         grouped[row.category].push({id:row.id,q:row.question,answers:Array.isArray(row.answers)?row.answers:[],correct:Number(row.correct_index),explain:row.explanation??''});
       }
+      for (const category of Object.keys(grouped)) grouped[category].sort((a,b)=>a.q.localeCompare(b.q,'fr'));
       setQuizSetsState(grouped);
     }
   };
@@ -389,12 +397,10 @@ function App() {
   }, [pulseRunning]);
 
   const today = localDateKey();
-  const categories = Object.keys(quizSetsState);
+  const categories = Object.keys(quizSetsState).sort((a,b)=>a.localeCompare(b,'fr'));
   const sheetCategories = useMemo(() => ['TOUT', ...Array.from(new Set(sheets.filter(s=>profile?.role!=='civil'||s.category==='SUAP').map(s=>s.category))).sort((a,b)=>a.localeCompare(b,'fr'))],[sheets,profile]);
-  const dailyQuestions = useMemo(() => Object.values(quizSetsState).flat(),[quizSetsState]);
-  const todayParts = today.split('-').map(Number);
-  const dayNumber = Math.floor(Date.UTC(todayParts[0],todayParts[1]-1,todayParts[2])/86400000);
-  const dailyQuestion = dailyQuestions.length ? dailyQuestions[((dayNumber%dailyQuestions.length)+dailyQuestions.length)%dailyQuestions.length] : Object.values(quizSets)[0][0];
+  const dailyQuestions = useMemo(() => Object.keys(quizSetsState).sort((a,b)=>a.localeCompare(b,'fr')).flatMap(category=>[...(quizSetsState[category]??[])].sort((a,b)=>a.q.localeCompare(b.q,'fr'))),[quizSetsState]);
+  const dailyQuestion = dailyQuestions[dailyQuestionIndex(today,dailyQuestions.length)] ?? Object.values(quizSets)[0][0];
   const dailyPoints = dailyAnswer?.points ?? 0;
   const filtered = useMemo(() => sheets.filter(s =>
     (profile?.role!=='civil' || s.category==='SUAP') &&
@@ -614,7 +620,7 @@ function App() {
       <button type="button" className="brand" onClick={()=>go('Accueil')} aria-label="Retour à l’accueil"><img className="brand-logo" src={`${import.meta.env.BASE_URL}binome-icon.svg`} alt="Logo BINÔME"/><div><b>BINÔME</b><small>VOTRE ALLIÉ À CHAQUE INTERVENTION</small></div></button>
       <div className="side-label">ESPACE OPÉRATIONNEL</div>
       {nav.map(({label,icon:Icon})=><button key={label} className={`nav-item ${page===label?'active':''}`} onClick={()=>go(label)}><Icon size={18}/>{label}<ChevronRight size={15} className="nav-arrow"/></button>)}
-      <button className="nav-item member-nav" onClick={()=>go('Membre')}><UserRound size={18}/>{user?'Mon compte':'Espace membre'}<ChevronRight size={15} className="nav-arrow"/></button>
+      <button className={`nav-item member-nav ${page==='Membre'?'active':''}`} onClick={()=>go('Membre')}><UserRound size={18}/><span className="member-nav-copy"><b>{user?'Mon compte':'Espace membre'}</b>{user&&<small><i/> CONNECTÉ{profile?` · ${roleLabels[profile.role].toUpperCase()}`:''}</small>}</span><ChevronRight size={15} className="nav-arrow"/></button>
       {(profile?.role==='admin'||profile?.role==='editeur')&&<button className={`nav-item ${page==='Édition'?'active':''}`} onClick={()=>go('Édition')}><Shield size={18}/>Espace édition<ChevronRight size={15} className="nav-arrow"/></button>}
       <div className="sidebar-bottom"><div className={`offline ${isOnline?'is-online':'is-offline'}`}><span className="online-dot"/> {isOnline?'Connexion disponible':'Hors ligne'}</div><small>VERSION {APP_VERSION}</small></div>
     </aside>
