@@ -338,18 +338,20 @@ function App() {
     supabase.auth.getSession().then(({data}) => { if (alive) setUser(data.session?.user ?? null); });
     const {data:{subscription}} = supabase.auth.onAuthStateChange((_event,session) => {
       setUser(session?.user ?? null);
-      if (_event==='SIGNED_IN' && session?.user) {
-        try {
-          const acceptedAt=sessionStorage.getItem('binome-legal-accepted-at');
-          if (acceptedAt) {
-            sessionStorage.removeItem('binome-legal-accepted-at');
-            void supabase.auth.updateUser({data:{legal_terms_version:'1.0',legal_accepted_at:acceptedAt}});
-          }
-        } catch { /* L’authentification ne dépend pas du stockage de session. */ }
-      }
     });
     return () => { alive = false; subscription.unsubscribe(); };
   }, []);
+  useEffect(() => {
+    if (!user) return;
+    try {
+      const acceptedAt=sessionStorage.getItem('binome-legal-accepted-at');
+      if (acceptedAt) {
+        sessionStorage.removeItem('binome-legal-accepted-at');
+        void supabase.auth.updateUser({data:{legal_terms_version:'1.0',legal_accepted_at:acceptedAt}});
+      }
+    } catch { /* L’authentification ne dépend pas du stockage de session. */ }
+  },[user]);
+
   useEffect(() => {
     let active = true;
     let checking = false;
@@ -540,7 +542,7 @@ function App() {
   const signInWithGoogle = async () => {
     if (!supabase || authBusy) return;
     if (authMode==='signup' && !legalAccepted) { setAuthMessage('Veuillez accepter les conditions d’utilisation et la politique de confidentialité.'); return; }
-    if (authMode==='signup') { try { sessionStorage.setItem('binome-legal-accepted-at',new Date().toISOString()); } catch { /* La connexion reste possible. */ } }
+    try { sessionStorage.removeItem('binome-legal-accepted-at'); if (authMode==='signup') sessionStorage.setItem('binome-legal-accepted-at',new Date().toISOString()); } catch { /* La connexion reste possible. */ }
     setAuthBusy(true);
     setAuthMessage('');
     try {
@@ -858,7 +860,7 @@ function App() {
         </div> : <form className="member-card auth-form" onSubmit={submitAuth}>
           <div className="member-icon"><UserRound/></div><h2>{authMode==='login'?'Connexion':'Créer un compte'}</h2><p>Accès gratuit à vos quiz et favoris.</p>
           {authMode==='signup'&&<label>Nom affiché<input type="text" required maxLength={80} autoComplete="name" value={displayName} onChange={e=>setDisplayName(e.target.value)} placeholder="Votre nom ou indicatif"/></label>}
-          {authMode==='signup'&&<label className="legal-acceptance"><input type="checkbox" checked={legalAccepted} onChange={e=>setLegalAccepted(e.target.checked)}/><span>J’accepte les <button type="button" className="inline-legal-link" onClick={()=>go('Conditions d’utilisation')}>conditions d’utilisation</button> et reconnais avoir lu la <button type="button" className="inline-legal-link" onClick={()=>go('Confidentialité')}>politique de confidentialité</button>.</span></label>}
+          {authMode==='signup'&&<div className="legal-acceptance"><input id="legal-acceptance" aria-label="Accepter les conditions d’utilisation et la politique de confidentialité" type="checkbox" checked={legalAccepted} onChange={e=>setLegalAccepted(e.target.checked)}/><span>J’accepte les <button type="button" className="inline-legal-link" onClick={()=>go('Conditions d’utilisation')}>conditions d’utilisation</button> et reconnais avoir lu la <button type="button" className="inline-legal-link" onClick={()=>go('Confidentialité')}>politique de confidentialité</button>.</span></div>}
           <label>Adresse e-mail<input type="email" required autoComplete="email" value={email} onChange={e=>setEmail(e.target.value)} placeholder="vous@exemple.fr"/></label>
           <label>Mot de passe<input type="password" required minLength={8} autoComplete={authMode==='login'?'current-password':'new-password'} value={password} onChange={e=>setPassword(e.target.value)} placeholder="8 caractères minimum"/></label>
           <button className="primary-btn wide" disabled={authBusy}>{authBusy?'Patientez…':authMode==='login'?'Se connecter':'Créer mon compte'}</button>
