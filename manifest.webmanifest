@@ -1,0 +1,12 @@
+{
+  "name": "BINÔME — Sapeurs-pompiers",
+  "short_name": "BINÔME",
+  "description": "Votre allié à chaque intervention.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#111318",
+  "theme_color": "#111318",
+  "icons": [
+    { "src": "/binome-icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
+  ]
+}
