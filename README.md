@@ -56,3 +56,5 @@ L'authentification, les favoris et les réponses quotidiennes utilisent Supabase
 Pour un lancement local, copier `.env.example` vers `.env.local` et renseigner les deux valeurs avant `npm run dev`.
 
 La clé publique Supabase est prévue pour être exposée dans l'application web : la sécurité des données repose sur les politiques RLS du schéma SQL. Ne jamais intégrer une clé `service_role` dans le navigateur.
+
+<!-- BINÔME 0.3.1 deployment refresh -->
