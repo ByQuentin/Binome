@@ -25,3 +25,30 @@ footer{border-top:1px solid #282b33;padding:17px 42px;display:flex;justify-conte
 .update-notice{display:flex;align-items:center;justify-content:space-between;gap:14px;margin:12px 42px 0;padding:12px 15px;border:1px solid #70404a;border-radius:9px;background:#2b1d23;color:#f0c4c9;font-size:11px}
 .update-notice button{flex-shrink:0;border:0;border-radius:7px;background:#c32939;color:#fff;padding:9px 13px;font-size:9px;font-weight:900;letter-spacing:.8px}
 @media(max-width:650px){.update-notice{margin:10px 16px 0;padding:11px 12px;font-size:10px}.update-notice button{padding:9px 10px}}
+
+
+/* Member account settings */
+.member-layout{display:grid;grid-template-columns:minmax(230px,.75fr) minmax(0,1.25fr);gap:16px;align-items:start}
+.settings-card{max-width:none!important;text-align:left!important}
+.settings-heading{display:flex;align-items:center;gap:12px;margin-bottom:16px}
+.settings-heading .member-icon{margin:0;flex-shrink:0}
+.settings-heading h2{margin:0 0 4px!important}
+.settings-heading p{margin:0!important}
+.settings-form{display:flex;flex-direction:column;gap:12px}
+.settings-form label{font-size:10px;color:#8e949f;display:flex;flex-direction:column;gap:7px}
+.settings-form input,.settings-form select{width:100%;background:#11141a;border:1px solid #353a45;border-radius:8px;padding:11px;color:#fff;outline:0}
+.settings-form input:focus,.settings-form select:focus{border-color:#b83240}
+.settings-form .primary-btn{margin-top:3px}
+.settings-divider{height:1px;background:#30343d;margin:22px 0}
+.privileged-role{display:flex;align-items:center;gap:11px;padding:12px;border:1px solid #65404a;background:#2b1d23;border-radius:9px;color:#f0c4c9;font-size:12px}
+.privileged-role svg{flex-shrink:0}
+.privileged-role span{display:flex;flex-direction:column;gap:4px}
+.privileged-role small{font-size:10px;color:#b9a2a7}
+.auth-or{display:flex;align-items:center;gap:12px;margin:6px 0;color:#727985;font-size:9px;font-weight:800;letter-spacing:1.2px}
+.auth-or span{height:1px;flex:1;background:#30343d}
+.google-btn{width:100%;min-height:45px;border:1px solid #454b56;border-radius:9px;background:#20242c;color:#f0f1f3;display:flex;align-items:center;justify-content:center;gap:10px;font-size:12px;font-weight:700}
+.google-btn:hover{background:#292e38;border-color:#69717e}
+.google-btn:disabled{opacity:.5;cursor:not-allowed}
+@media(max-width:850px){.member-layout{grid-template-columns:1fr}}
+
+.google-mark{width:20px;height:20px;border-radius:50%;background:#fff;color:#4285f4;display:inline-grid;place-items:center;font:800 14px Arial,sans-serif}

@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import {
   Activity, ArrowRight, BookOpen, Bookmark, BookmarkCheck, Check, ChevronRight,
   ClipboardList, Clock3, Flame, Gauge, HeartPulse, Home, Info, LogIn, LogOut,
-  Menu, Search, Shield, Target, UserRound, Wrench, X
+  Menu, Search, Shield, Target, UserRound, Wrench, X, LockKeyhole, Save
 } from 'lucide-react';
 import { createClient, type SupabaseClient, type User } from '@supabase/supabase-js';
 
@@ -55,7 +55,7 @@ const nav: {label:Page; icon:any}[] = [
 const nominalLoss: Record<string, {flow:number; loss:number}> = {
   '45': {flow:250,loss:1.5}, '70': {flow:500,loss:0.55}, '110': {flow:1000,loss:0.28}
 };
-const APP_VERSION = '0.3.2';
+const APP_VERSION = '0.3.3';
 const supabaseUrl = (import.meta.env.VITE_SUPABASE_URL as string | undefined) || 'https://jmljypcvhxhidmcuecik.supabase.co';
 const supabaseAnonKey = (import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined) || 'sb_publishable_zFNLejwB5eGod9lREqaXlg_uhce60Q_';
 const supabase: SupabaseClient = createClient(supabaseUrl, supabaseAnonKey);
@@ -83,6 +83,13 @@ function App() {
   const [signupRole,setSignupRole] = useState<'pompier'|'association'|'civil'>('pompier');
   const [displayName,setDisplayName] = useState('');
   const [organizationName,setOrganizationName] = useState('');
+  const [profileRole,setProfileRole] = useState<'pompier'|'association'|'civil'>('pompier');
+  const [profileName,setProfileName] = useState('');
+  const [profileOrganization,setProfileOrganization] = useState('');
+  const [newPassword,setNewPassword] = useState('');
+  const [confirmPassword,setConfirmPassword] = useState('');
+  const [settingsMessage,setSettingsMessage] = useState('');
+  const [settingsBusy,setSettingsBusy] = useState(false);
   const [email,setEmail] = useState('');
   const [password,setPassword] = useState('');
   const [authMessage,setAuthMessage] = useState('');
@@ -138,7 +145,13 @@ function App() {
     let alive = true;
     supabase.from('profiles').select('display_name,role,organization_name').eq('id',user.id).maybeSingle().then(({data,error}) => {
       if (!alive) return;
-      setProfile(!error && data ? data as MemberProfile : null);
+      const nextProfile = !error && data ? data as MemberProfile : null;
+      setProfile(nextProfile);
+      if (nextProfile) {
+        setProfileName(nextProfile.display_name ?? '');
+        setProfileRole(nextProfile.role === 'pompier' || nextProfile.role === 'association' || nextProfile.role === 'civil' ? nextProfile.role : 'civil');
+        setProfileOrganization(nextProfile.organization_name ?? '');
+      }
     });
     return () => { alive = false; };
   }, [user]);
@@ -205,6 +218,40 @@ function App() {
     if (result.error) setAuthMessage(result.error.message);
     else if (authMode==='signup' && !result.data.session) setAuthMessage('Compte créé. Vérifiez votre boîte mail pour confirmer votre adresse.');
     else { setUser(result.data.user); setAuthMessage('Connexion réussie.'); }
+  };
+  const signInWithGoogle = async () => {
+    if (!supabase) return;
+    setAuthBusy(true); setAuthMessage('');
+    const {error} = await supabase.auth.signInWithOAuth({
+      provider:'google',
+      options:{redirectTo:window.location.origin + window.location.pathname}
+    });
+    if (error) { setAuthMessage(error.message); setAuthBusy(false); }
+  };
+  const saveProfile = async (event:FormEvent) => {
+    event.preventDefault();
+    if (!user || !supabase || !profile) return;
+    setSettingsBusy(true); setSettingsMessage('');
+    const privileged = profile.role==='admin' || profile.role==='editeur' || profile.role==='vip';
+    const nextRole = privileged ? profile.role : profileRole;
+    const {data,error} = await supabase.from('profiles').update({
+      display_name:profileName.trim() || null,
+      role:nextRole,
+      organization_name:nextRole==='association' ? profileOrganization.trim() || null : null
+    }).eq('id',user.id).select('display_name,role,organization_name').single();
+    setSettingsBusy(false);
+    if (error) setSettingsMessage(error.message);
+    else { setProfile(data as MemberProfile); setSettingsMessage('Profil mis à jour.'); }
+  };
+  const changePassword = async (event:FormEvent) => {
+    event.preventDefault();
+    if (!supabase || newPassword.length < 8) { setSettingsMessage('Le nouveau mot de passe doit contenir au moins 8 caractères.'); return; }
+    if (newPassword !== confirmPassword) { setSettingsMessage('Les deux mots de passe ne correspondent pas.'); return; }
+    setSettingsBusy(true); setSettingsMessage('');
+    const {error} = await supabase.auth.updateUser({password:newPassword});
+    setSettingsBusy(false);
+    if (error) setSettingsMessage(error.message);
+    else { setNewPassword(''); setConfirmPassword(''); setSettingsMessage('Mot de passe modifié avec succès.'); }
   };
   const signOut = async () => { if (supabase) await supabase.auth.signOut(); setPage('Accueil'); };
   const saveDailyAnswer = async () => {
@@ -327,7 +374,45 @@ function App() {
       </section>}
       {page==='Membre' && <section className="content member-content">
         <div className="page-heading"><span className="eyebrow">ESPACE PERSONNEL</span><h1>{user?'Bienvenue dans BINÔME':'Espace membre'}</h1><p>Un compte gratuit pour retrouver vos favoris et participer aux quiz.</p></div>
-        {!supabase ? <div className="member-card setup-card"><div className="member-icon"><UserRound/></div><h2>Espace membre en préparation</h2><p>La connexion sécurisée sera activée après la configuration du service de comptes BINÔME. Les quiz et les favoris resteront réservés aux membres connectés.</p><span className="setup-status">CONFIGURATION TECHNIQUE À TERMINER</span></div> : user ? <div className="member-card"><div className="member-icon"><UserRound/></div><h2>{profile?.display_name ? `Bienvenue, ${profile.display_name}` : 'Vous êtes connecté'}</h2><p>{user.email}</p>{profile&&<div className="profile-summary"><span className="profile-role">{roleLabels[profile.role]}</span>{profile.organization_name&&<span>{profile.organization_name}</span>}</div>}<div className="member-benefits"><span><Check/> Quiz et question du jour</span><span><Check/> Favoris synchronisés</span></div><button className="primary-btn wide" onClick={()=>void signOut()}><LogOut size={17}/> Se déconnecter</button></div> : <form className="member-card auth-form" onSubmit={submitAuth}><div className="member-icon"><UserRound/></div><h2>{authMode==='login'?'Connexion':'Créer un compte'}</h2><p>Accès gratuit à vos quiz et favoris.</p>{authMode==='signup'&&<><label>Nom affiché<input type="text" required maxLength={80} autoComplete="name" value={displayName} onChange={e=>setDisplayName(e.target.value)} placeholder="Votre nom ou indicatif"/></label><label>Votre profil<select value={signupRole} onChange={e=>setSignupRole(e.target.value as 'pompier'|'association'|'civil')}><option value="pompier">Pompier</option><option value="association">Association (Croix-Rouge, Protection Civile…)</option><option value="civil">Civil</option></select></label>{signupRole==='association'&&<label>Nom de l’association<input type="text" required maxLength={120} value={organizationName} onChange={e=>setOrganizationName(e.target.value)} placeholder="Nom de votre association"/></label>}</>}<label>Adresse e-mail<input type="email" required autoComplete="email" value={email} onChange={e=>setEmail(e.target.value)} placeholder="vous@exemple.fr"/></label><label>Mot de passe<input type="password" required minLength={8} autoComplete={authMode==='login'?'current-password':'new-password'} value={password} onChange={e=>setPassword(e.target.value)} placeholder="8 caractères minimum"/></label><button className="primary-btn wide" disabled={authBusy}>{authBusy?'Patientez…':authMode==='login'?'Se connecter':'Créer mon compte'}</button><button type="button" className="text-link auth-switch" onClick={()=>{setAuthMode(authMode==='login'?'signup':'login');setAuthMessage('');}}>{authMode==='login'?'Pas encore de compte ? Créer un compte':'Déjà membre ? Se connecter'}</button>{authMessage&&<p className="auth-message">{authMessage}</p>}</form>}
+        {!supabase ? <div className="member-card setup-card"><div className="member-icon"><UserRound/></div><h2>Espace membre en préparation</h2><p>La connexion sécurisée sera activée après la configuration du service de comptes BINÔME.</p><span className="setup-status">CONFIGURATION TECHNIQUE À TERMINER</span></div> : user ? <div className="member-layout">
+          <div className="member-card">
+            <div className="member-icon"><UserRound/></div>
+            <h2>{profile?.display_name ? `Bienvenue, ${profile.display_name}` : 'Vous êtes connecté'}</h2>
+            <p>{user.email}</p>
+            {profile&&<div className="profile-summary"><span className="profile-role">{roleLabels[profile.role]}</span>{profile.organization_name&&<span>{profile.organization_name}</span>}</div>}
+            <div className="member-benefits"><span><Check/> Quiz et question du jour</span><span><Check/> Favoris synchronisés</span></div>
+            <button className="primary-btn wide" onClick={()=>void signOut()}><LogOut size={17}/> Se déconnecter</button>
+          </div>
+          {profile&&<div className="member-card settings-card">
+            <div className="settings-heading"><div className="member-icon"><UserRound/></div><div><h2>Mon profil</h2><p>Modifiez vos informations et votre statut.</p></div></div>
+            <form className="settings-form" onSubmit={saveProfile}>
+              <label>Nom affiché<input value={profileName} maxLength={80} onChange={e=>setProfileName(e.target.value)} placeholder="Votre nom ou indicatif"/></label>
+              {profile.role==='admin'||profile.role==='editeur'||profile.role==='vip'
+                ? <div className="privileged-role"><Shield size={17}/><span>Statut : <b>{roleLabels[profile.role]}</b><small>Ce statut est attribué par l’administration.</small></span></div>
+                : <label>Mon statut<select value={profileRole} onChange={e=>setProfileRole(e.target.value as 'pompier'|'association'|'civil')}><option value="pompier">Pompier</option><option value="association">Association</option><option value="civil">Civil</option></select></label>}
+              {profileRole==='association'&&profile.role!=='admin'&&profile.role!=='editeur'&&profile.role!=='vip'&&<label>Nom de l’association<input required value={profileOrganization} maxLength={120} onChange={e=>setProfileOrganization(e.target.value)} placeholder="Nom de votre association"/></label>}
+              <button className="primary-btn wide" disabled={settingsBusy}><Save size={16}/> Enregistrer mon profil</button>
+            </form>
+            <div className="settings-divider"></div>
+            <div className="settings-heading"><div className="member-icon"><LockKeyhole/></div><div><h2>Mot de passe</h2><p>Choisissez un nouveau mot de passe sécurisé.</p></div></div>
+            <form className="settings-form" onSubmit={changePassword}>
+              <label>Nouveau mot de passe<input type="password" minLength={8} required autoComplete="new-password" value={newPassword} onChange={e=>setNewPassword(e.target.value)} placeholder="8 caractères minimum"/></label>
+              <label>Confirmer le mot de passe<input type="password" minLength={8} required autoComplete="new-password" value={confirmPassword} onChange={e=>setConfirmPassword(e.target.value)} placeholder="Répétez le mot de passe"/></label>
+              <button className="primary-btn wide" disabled={settingsBusy}><LockKeyhole size={16}/> Modifier mon mot de passe</button>
+            </form>
+            {settingsMessage&&<p className="auth-message">{settingsMessage}</p>}
+          </div>}
+        </div> : <form className="member-card auth-form" onSubmit={submitAuth}>
+          <div className="member-icon"><UserRound/></div><h2>{authMode==='login'?'Connexion':'Créer un compte'}</h2><p>Accès gratuit à vos quiz et favoris.</p>
+          {authMode==='signup'&&<><label>Nom affiché<input type="text" required maxLength={80} autoComplete="name" value={displayName} onChange={e=>setDisplayName(e.target.value)} placeholder="Votre nom ou indicatif"/></label><label>Votre profil<select value={signupRole} onChange={e=>setSignupRole(e.target.value as 'pompier'|'association'|'civil')}><option value="pompier">Pompier</option><option value="association">Association (Croix-Rouge, Protection Civile…)</option><option value="civil">Civil</option></select></label>{signupRole==='association'&&<label>Nom de l’association<input type="text" required maxLength={120} value={organizationName} onChange={e=>setOrganizationName(e.target.value)} placeholder="Nom de votre association"/></label>}</>}
+          <label>Adresse e-mail<input type="email" required autoComplete="email" value={email} onChange={e=>setEmail(e.target.value)} placeholder="vous@exemple.fr"/></label>
+          <label>Mot de passe<input type="password" required minLength={8} autoComplete={authMode==='login'?'current-password':'new-password'} value={password} onChange={e=>setPassword(e.target.value)} placeholder="8 caractères minimum"/></label>
+          <button className="primary-btn wide" disabled={authBusy}>{authBusy?'Patientez…':authMode==='login'?'Se connecter':'Créer mon compte'}</button>
+          <div className="auth-or"><span></span> OU <span></span></div>
+          <button type="button" className="google-btn" disabled={authBusy} onClick={()=>void signInWithGoogle()}><span className="google-mark">G</span> Continuer avec Google</button>
+          <button type="button" className="text-link auth-switch" onClick={()=>{setAuthMode(authMode==='login'?'signup':'login');setAuthMessage('');}}>{authMode==='login'?'Pas encore de compte ? Créer un compte':'Déjà membre ? Se connecter'}</button>
+          {authMessage&&<p className="auth-message">{authMessage}</p>}
+        </form>}
         {authMessage&&!supabase&&<p className="auth-message">{authMessage}</p>}
       </section>}
       </>}
