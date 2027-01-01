@@ -13,7 +13,7 @@ import { extendedSheets } from './library';
 
 type Page = 'Accueil' | 'Fiches' | 'Outils' | 'Quiz' | 'Favoris' | 'Membre' | 'Édition' | 'Signalement' | LegalPageKey;
 type Sheet = { id: string; category: string; title: string; summary: string; body: string[]; tag: string; kind?: 'Révision' | 'Formation' | 'Urgence' | null; source?: string | null };
-type QuizQuestion = { id: string; q: string; answers: string[]; explain: string };
+type QuizQuestion = { id: string; q: string; answers: string[]; explain: string; correct?: number };
 type DailyAnswer = { selected_index: number; points: number; question_date: string; is_correct?: boolean; explanation?: string };
 type AppRole = 'admin' | 'editeur' | 'vip' | 'pompier' | 'civil';
 type MemberProfile = { display_name: string | null; role: AppRole; organization_name: string | null };
