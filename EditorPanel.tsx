@@ -49,7 +49,7 @@ export default function EditorPanel({supabase,isAdmin,currentUserId,onContentCha
     if(!sheetDraft.title.trim() || !sheetDraft.category.trim() || !sheetDraft.body.length) {setError('Renseignez le titre, la catégorie et au moins une étape.');return;}
     setBusy(true);setError('');setMessage('');
     const id=sheetDraft.id || 'fiche-'+Date.now().toString(36);
-    const row={...sheetDraft,id,title:sheetDraft.title.trim(),summary:sheetDraft.summary.trim(),body:sheetDraft.body,source:sheetDraft.source?.trim()||null,updated_by:currentUserId,updated_at:new Date().toISOString(),sort_order:sheetDraft.sort_order||sheets.length};
+    const row={...sheetDraft,id,title:sheetDraft.title.trim(),summary:sheetDraft.summary.trim(),body:sheetDraft.body,source:sheetDraft.source?.trim()||null,updated_by:currentUserId,updated_at:new Date().toISOString(),sort_order:selectedSheet?sheetDraft.sort_order:sheets.length};
     const {error:e}=await supabase.from('content_sheets').upsert(row);
     setBusy(false);
     if(e){setError(e.message);return;}
@@ -62,11 +62,13 @@ export default function EditorPanel({supabase,isAdmin,currentUserId,onContentCha
   };
   const saveQuestion = async (event:FormEvent) => {
     event.preventDefault();
-    const answers=questionDraft.answers.map(a=>a.trim()).filter(Boolean);
-    if(!questionDraft.question.trim()||answers.length<2||questionDraft.correct_index>=answers.length){setError('Une question doit contenir au moins deux réponses et une bonne réponse valide.');return;}
+    const rawAnswers=questionDraft.answers.map(a=>a.trim());
+    const answers=rawAnswers.filter(Boolean);
+    const correctIndex=rawAnswers.slice(0,questionDraft.correct_index).filter(Boolean).length;
+    if(!questionDraft.question.trim()||answers.length<2||!rawAnswers[questionDraft.correct_index]||!rawAnswers[questionDraft.correct_index].trim()){setError('Une question doit contenir au moins deux réponses et une bonne réponse valide.');return;}
     setBusy(true);setError('');setMessage('');
     const id=questionDraft.id||'quiz-'+Date.now().toString(36);
-    const row={id,category:questionDraft.category,question:questionDraft.question.trim(),answers,correct_index:questionDraft.correct_index,explanation:questionDraft.explanation.trim(),sort_order:questionDraft.sort_order||questions.length,updated_by:currentUserId,updated_at:new Date().toISOString()};
+    const row={id,category:questionDraft.category,question:questionDraft.question.trim(),answers,correct_index:correctIndex,explanation:questionDraft.explanation.trim(),sort_order:selectedQuestion?questionDraft.sort_order:questions.length,updated_by:currentUserId,updated_at:new Date().toISOString()};
     const {error:e}=await supabase.from('quiz_questions').upsert(row);
     setBusy(false);if(e){setError(e.message);return;}
     setMessage('Question enregistrée.');setSelectedQuestion(id);await loadData();await onContentChanged();
