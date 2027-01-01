@@ -5,8 +5,9 @@ import {
   Menu, Search, Shield, Target, UserRound, Wrench, X, LockKeyhole, Save
 } from 'lucide-react';
 import { createClient, type SupabaseClient, type User } from '@supabase/supabase-js';
+import EditorPanel from './EditorPanel';
 
-type Page = 'Accueil' | 'Fiches' | 'Outils' | 'Quiz' | 'Favoris' | 'Membre';
+type Page = 'Accueil' | 'Fiches' | 'Outils' | 'Quiz' | 'Favoris' | 'Membre' | 'Édition';
 type Sheet = { id: string; category: string; title: string; summary: string; body: string[]; tag: string; kind?: 'Situation' | 'Formation'; source?: string };
 type QuizQuestion = { id: string; q: string; answers: string[]; correct: number; explain: string };
 type DailyAnswer = { selected_index: number; points: number; question_date: string };
@@ -14,7 +15,7 @@ type AppRole = 'admin' | 'editeur' | 'vip' | 'pompier' | 'association' | 'civil'
 type MemberProfile = { display_name: string | null; role: AppRole; organization_name: string | null };
 const roleLabels: Record<AppRole, string> = { admin: 'Admin', editeur: 'Éditeur', vip: 'VIP', pompier: 'Pompier', association: 'Association', civil: 'Civil' };
 
-const sheets: Sheet[] = [
+const initialSheets: Sheet[] = [
   { id:'suap-bilan-situation', category:'SUAP', kind:'Situation', title:'Bilan initial', summary:'Les premiers repères à recueillir et transmettre.', tag:'PSE1', source:'RTN PSE — juillet 2026, processus général pour toute intervention.', body:['Sécuriser la zone et rechercher les dangers immédiats. Ne vous exposez pas et signalez tout danger non maîtrisable.','Identifier la nature de l’intervention, le nombre de victimes et les circonstances.','Au contact de la victime, rechercher une plainte et les menaces vitales selon les regards prévus au référentiel.','Traiter sans délai une hémorragie grave ou une obstruction des voies aériennes, dans le cadre de votre formation.','Transmettre un bilan structuré et demander les moyens ou avis nécessaires selon l’organisation de votre service.','Poursuivre les bilans et la surveillance : toute évolution peut modifier les priorités.'] },
   { id:'suap-bilan-formation', category:'SUAP', kind:'Formation', title:'Bilan initial', summary:'Comprendre la logique des regards et la hiérarchisation.', tag:'PSE1', source:'RTN PSE — juillet 2026, chapitre Bilans et logigramme « Pour toute intervention ».', body:['Le bilan s’inscrit dans une démarche progressive et répétée : il ne s’agit pas d’une simple liste de questions, mais d’une recherche hiérarchisée des informations utiles.','Le premier regard porte notamment sur le danger et le contexte : sécurité, nombre de victimes, informations disponibles et besoin de renforts.','Le deuxième regard permet d’identifier la plainte principale et de rechercher en priorité les menaces vitales, notamment l’hémorragie et la liberté des voies aériennes.','Les regards suivants approfondissent l’appréciation de l’état de la victime, les mesures utiles et la recherche d’éléments complémentaires selon le référentiel.','Le bilan doit être transmis de façon claire, concise et actualisée. Les informations importantes sont réévaluées après chaque action et pendant la surveillance.','Les logigrammes aident à visualiser la démarche ; ils ne remplacent pas le texte des références techniques nationales, qui prévaut.'] },
   { id:'suap-hemorragie-situation', category:'SUAP', kind:'Situation', title:'Hémorragie', summary:'Reconnaître le saignement et agir sans délai.', tag:'PSE1', source:'RTN PSE — juillet 2026, LOGI/03 « Arrêter l’hémorragie ».', body:['Protégez-vous du sang et identifiez s’il s’agit d’une hémorragie externe ou extériorisée.','Pour une hémorragie externe, écartez les vêtements afin de localiser le saignement.','Si la compression est possible, commencez par une compression manuelle. Si elle est inefficace, posez un pansement compressif ; si elle est efficace et que vous devez libérer vos mains, posez également un pansement compressif.','Si la compression est impossible, recherchez une zone garrottable : si oui, posez un garrot ; sinon, utilisez une gaze hémostatique (SH) puis un pansement compressif.','Allongez la victime, réchauffez-la et surveillez l’apparition de signes de détresse circulatoire ainsi que l’efficacité du geste.','En cas de reprise du saignement, reprenez la prise en charge. Pour une hémorragie extériorisée, appliquez la conduite spécifique à sa localisation.'] },
@@ -58,14 +59,13 @@ const quizSets: Record<string, QuizQuestion[]> = {
     { id:'ca-2', q:'Pourquoi réaliser des comptes rendus réguliers ?', answers:['Pour informer le commandement de la situation, des actions et des besoins','Pour éviter toute traçabilité','Uniquement à la fin de l’intervention'], correct:0, explain:'Les comptes rendus permettent le suivi et l’adaptation du dispositif.' }
   ]
 };
-const categories = ['SUAP','INCENDIE','SECOURS ROUTIER','DIV','CHEF D’ÉQUIPE','CHEF D’AGRÈS'];
 const nav: {label:Page; icon:any}[] = [
   {label:'Accueil',icon:Home},{label:'Fiches',icon:BookOpen},{label:'Outils',icon:Wrench},{label:'Quiz',icon:Target},{label:'Favoris',icon:Bookmark}
 ];
 const nominalLoss: Record<string, {flow:number; loss:number}> = {
   '45': {flow:250,loss:1.5}, '70': {flow:500,loss:0.55}, '110': {flow:1000,loss:0.28}
 };
-const APP_VERSION = '0.4.0';
+const APP_VERSION = '0.5.0';
 const supabaseUrl = (import.meta.env.VITE_SUPABASE_URL as string | undefined) || 'https://jmljypcvhxhidmcuecik.supabase.co';
 const supabaseAnonKey = (import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined) || 'sb_publishable_zFNLejwB5eGod9lREqaXlg_uhce60Q_';
 const supabase: SupabaseClient = createClient(supabaseUrl, supabaseAnonKey);
@@ -81,6 +81,8 @@ function App() {
   const [category,setCategory] = useState('TOUT');
   const [suapMode,setSuapMode] = useState<'Situation'|'Formation'>('Situation');
   const [favorites,setFavorites] = useState<string[]>([]);
+  const [sheets,setSheets] = useState<Sheet[]>(initialSheets);
+  const [quizSetsState,setQuizSetsState] = useState<Record<string,QuizQuestion[]>>(quizSets);
   const [opened,setOpened] = useState<Sheet|null>(null);
   const [quizCategory,setQuizCategory] = useState<string|null>(null);
   const [quizIndex,setQuizIndex] = useState(0);
@@ -123,6 +125,26 @@ function App() {
   const [ariPressure,setAriPressure] = useState('300');
   const [ariReserve,setAriReserve] = useState('50');
   const [ariConsumption,setAriConsumption] = useState('40');
+
+  const refreshContent = async () => {
+    if (!supabase) return;
+    const [sheetResult,quizResult] = await Promise.all([
+      supabase.from('content_sheets').select('*').order('sort_order').order('title'),
+      supabase.from('quiz_questions').select('*').order('sort_order')
+    ]);
+    if (!sheetResult.error && sheetResult.data?.length) {
+      setSheets(sheetResult.data.map((row:any)=>({...row,body:Array.isArray(row.body)?row.body:[]})) as Sheet[]);
+    }
+    if (!quizResult.error && quizResult.data?.length) {
+      const grouped:Record<string,QuizQuestion[]> = {};
+      for (const row of quizResult.data as any[]) {
+        if (!grouped[row.category]) grouped[row.category]=[];
+        grouped[row.category].push({id:row.id,q:row.question,answers:Array.isArray(row.answers)?row.answers:[],correct:Number(row.correct_index),explain:row.explanation??''});
+      }
+      setQuizSetsState(grouped);
+    }
+  };
+  useEffect(()=>{void refreshContent();},[]);
 
   useEffect(() => {
     if (!supabase) return;
@@ -198,8 +220,9 @@ function App() {
   }, [pulseRunning]);
 
   const today = localDateKey();
-  const dailyQuestions = useMemo(() => Object.values(quizSets).flat(),[]);
-  const dailyQuestion = dailyQuestions[Number(today.replaceAll('-',''))%dailyQuestions.length];
+  const categories = Object.keys(quizSetsState);
+  const dailyQuestions = useMemo(() => Object.values(quizSetsState).flat(),[quizSetsState]);
+  const dailyQuestion = dailyQuestions.length ? dailyQuestions[Number(today.replaceAll('-',''))%dailyQuestions.length] : Object.values(quizSets)[0][0];
   const dailyPoints = dailyAnswer?.points ?? 0;
   const filtered = useMemo(() => sheets.filter(s =>
     (category==='TOUT' || s.category===category) &&
@@ -308,8 +331,8 @@ function App() {
   const ariDuration = ariFlow>0 ? ariUsableAir/ariFlow : 0;
   const ariMinutes = Math.floor(ariDuration);
   const ariSeconds = Math.floor((ariDuration-ariMinutes)*60);
-  const selectedQuiz = quizCategory ? quizSets[quizCategory] : [];
-  const currentQuestion = selectedQuiz[quizIndex % Math.max(1,selectedQuiz.length)];
+  const selectedQuiz = quizCategory ? (quizSetsState[quizCategory] ?? []) : [];
+  const currentQuestion = selectedQuiz[quizIndex % Math.max(1,selectedQuiz.length)] ?? dailyQuestion;
 
   if (intervention) return <div className="intervention-shell">
     <header className="intervention-header"><button className="intervention-brand" onClick={()=>{setIntervention(false);setInterventionSection('menu');setInterventionSheet(null);}} aria-label="Retour à l’accueil"><img src={`${import.meta.env.BASE_URL}binome-icon.svg`} alt=""/><b>BINÔME</b></button><span>MODE INTERVENTION</span><button onClick={()=>{if(interventionSection==='menu'){setIntervention(false);setInterventionSheet(null);}else{setInterventionSection('menu');setInterventionSheet(null);setQuery('');}}}>{interventionSection==='menu'?'QUITTER':'ACCUEIL'}</button></header>
@@ -335,7 +358,8 @@ function App() {
       <div className="side-label">ESPACE OPÉRATIONNEL</div>
       {nav.map(({label,icon:Icon})=><button key={label} className={`nav-item ${page===label?'active':''}`} onClick={()=>go(label)}><Icon size={18}/>{label}<ChevronRight size={15} className="nav-arrow"/></button>)}
       <button className="nav-item member-nav" onClick={()=>go('Membre')}><UserRound size={18}/>{user?'Mon compte':'Espace membre'}<ChevronRight size={15} className="nav-arrow"/></button>
-      <div className="sidebar-bottom"><div className="offline"><span className="online-dot"/> Base locale active</div><small>VERSION 0.4.0</small></div>
+      {(profile?.role==='admin'||profile?.role==='editeur')&&<button className={`nav-item ${page==='Édition'?'active':''}`} onClick={()=>go('Édition')}><Shield size={18}/>Espace édition<ChevronRight size={15} className="nav-arrow"/></button>}
+      <div className="sidebar-bottom"><div className="offline"><span className="online-dot"/> Base locale active</div><small>VERSION 0.5.0</small></div>
     </aside>
     <main className="main">
       <header className="topbar">
@@ -350,6 +374,7 @@ function App() {
         <div className="detail-card"><div className="card-kicker"><ClipboardList size={16}/> {opened.kind==='Situation'?'CONDUITE À TENIR':opened.kind==='Formation'?'COMPRENDRE & APPROFONDIR':'POINTS CLÉS'}</div><ol>{opened.body.map((line,i)=><li key={i}>{line}</li>)}</ol>{opened.source&&<p className="suap-source">Référence : {opened.source}</p>}</div>
         <div className="notice"><Info size={18}/><p><b>Information de formation.</b> Cette fiche est un aide-mémoire général. Elle ne remplace ni les référentiels, ni les protocoles, ni les ordres opérationnels de votre SDIS. Faites valider les contenus avant tout usage opérationnel.</p></div>
       </section> : <>
+      {page==='Édition' && profile && (profile.role==='admin'||profile.role==='editeur') && <EditorPanel supabase={supabase} isAdmin={profile.role==='admin'} currentUserId={user?.id??''} onContentChanged={refreshContent}/>}
       {page==='Accueil' && <section className="content">
         <div className="intervention-banner"><div><span className="eyebrow red">SUR LE TERRAIN</span><b>Mode Intervention</b><small>Une interface épurée, pensée pour aller à l’essentiel.</small></div><button onClick={()=>{setInterventionSection('menu');setIntervention(true);}}>ACTIVER <ArrowRight size={17}/></button></div>
         <div className="hero"><div className="hero-copy"><span className="eyebrow red">L’ESSENTIEL, À PORTÉE DE MAIN</span><h1>Votre binôme<br/><em>vous accompagne.</em></h1><p>Les bons repères, les outils utiles et l’entraînement au même endroit.</p><button className="primary-btn" onClick={()=>go('Fiches')}>Explorer les fiches <ArrowRight size={17}/></button></div><div className="hero-emblem"><div className="emblem-ring"><Shield size={82} strokeWidth={1.2}/><span>✚</span></div><small>PRÉPARER · AGIR · PROGRESSER</small></div><div className="hero-glow"/></div>
