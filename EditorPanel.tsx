@@ -36,10 +36,11 @@ export default function EditorPanel({supabase,isAdmin,currentUserId,onContentCha
     const end=input.selectionEnd;
     const value=sheetDraft.body.join('\n\n');
     const selected=value.slice(start,end);
-    const replacement=before+selected+(selected?after:'');
+    const hasSelection=end>start;
+    const replacement=hasSelection?before+selected+after:before+after;
     const next=value.slice(0,start)+replacement+value.slice(end);
-    setSheetDraft({...sheetDraft,body:next.split(/\n\\s*\n/).map(x=>x.trim()).filter(Boolean)});
-    requestAnimationFrame(()=>{input.focus();const cursor=start+replacement.length;input.setSelectionRange(cursor,cursor);});
+    setSheetDraft({...sheetDraft,body:next.split(/\n\s*\n/).map(x=>x.trim()).filter(Boolean)});
+    requestAnimationFrame(()=>{input.focus();const cursor=hasSelection?start+replacement.length:start+before.length;input.setSelectionRange(cursor,cursor);});
   };
   const [busy,setBusy] = useState(false);
   const [message,setMessage] = useState('');
@@ -139,7 +140,7 @@ export default function EditorPanel({supabase,isAdmin,currentUserId,onContentCha
             <button type="button" title="Liste numérotée" onClick={()=>insertFormatting('1. ')}><ListOrdered size={16}/></button>
             <button type="button" title="Encadré À retenir" onClick={()=>insertFormatting('> ')}><Quote size={16}/></button>
           </div>}
-          {previewContent?<div className="editor-writing-preview"><SheetContent body={sheetDraft.body}/>{!sheetDraft.body.length&&<span>Le rendu de votre fiche apparaîtra ici.</span>}</div>:<textarea ref={bodyInputRef} className="editor-body-input" aria-label="Contenu complet de la fiche" required rows={16} spellCheck value={sheetDraft.body.join('\n\n')} onChange={e=>setSheetDraft({...sheetDraft,body:e.target.value.split(/\n\\s*\n/).map(x=>x.trim()).filter(Boolean)})} placeholder="Commencez par une courte introduction…\n\n## 1. Reconnaissance\nDécrivez les points essentiels.\n\n- Premier repère\n- Deuxième repère\n\n> À retenir : le message essentiel à garder en tête."/ >}
+          {previewContent?<div className="editor-writing-preview"><SheetContent body={sheetDraft.body}/>{!sheetDraft.body.length&&<span>Le rendu de votre fiche apparaîtra ici.</span>}</div>:<textarea ref={bodyInputRef} className="editor-body-input" aria-label="Contenu complet de la fiche" required rows={16} spellCheck value={sheetDraft.body.join('\n\n')} onChange={e=>setSheetDraft({...sheetDraft,body:e.target.value.split(/\n\s*\n/).map(x=>x.trim()).filter(Boolean)})} placeholder="Commencez par une courte introduction…\n\n## 1. Reconnaissance\nDécrivez les points essentiels.\n\n- Premier repère\n- Deuxième repère\n\n> À retenir : le message essentiel à garder en tête."/ >}
           <div className="editor-writing-foot"><span>{sheetDraft.body.join(' ').trim().length} caractères</span><span>{sheetDraft.body.filter(p=>p.trim()).length} bloc(s) de contenu</span></div>
         </div>
         <div className="editor-form-section"><div className="editor-section-title"><span>03</span><div><b>Références</b><small>Source documentaire ou référentiel</small></div></div><label>Référence / source<input value={sheetDraft.source??''} onChange={e=>setSheetDraft({...sheetDraft,source:e.target.value})} placeholder="Ex. : RTN PSE — juillet 2026"/></label></div>
