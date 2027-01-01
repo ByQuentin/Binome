@@ -118,10 +118,10 @@ function App() {
   const [flow,setFlow] = useState('250');
   const [length,setLength] = useState('40');
   const [elevation,setElevation] = useState('0');
-  const [ariBottleVolume,setAriBottleVolume] = useState('6.8');
+  const [ariBottleVolume,setAriBottleVolume] = useState('6');
   const [ariPressure,setAriPressure] = useState('300');
   const [ariReserve,setAriReserve] = useState('50');
-  const [ariConsumption,setAriConsumption] = useState('40');
+  const [ariConsumption,setAriConsumption] = useState('65');
 
   const refreshContent = async () => {
     if (!supabase) return;
@@ -320,7 +320,7 @@ function App() {
   const ariStart = Math.max(0,Number(ariPressure)||0);
   const ariReservePressure = Math.max(0,Number(ariReserve)||0);
   const ariFlow = Math.max(0,Number(ariConsumption)||0);
-  const ariUsableAir = ariVolume*Math.max(0,ariStart-ariReservePressure);
+  const ariUsableAir = ariVolume*ariStart;
   const ariDuration = ariFlow>0 ? ariUsableAir/ariFlow : 0;
   const ariMinutes = Math.floor(ariDuration);
   const ariSeconds = Math.floor((ariDuration-ariMinutes)*60);
@@ -398,11 +398,11 @@ function App() {
             <div className="ari-inputs">
               <label>Volume bouteille (L)<input type="number" min="0" step="0.1" value={ariBottleVolume} onChange={e=>setAriBottleVolume(e.target.value)}/></label>
               <label>Pression actuelle (bar)<input type="number" min="0" value={ariPressure} onChange={e=>setAriPressure(e.target.value)}/></label>
-              <label>Réserve à conserver (bar)<input type="number" min="0" value={ariReserve} onChange={e=>setAriReserve(e.target.value)}/></label>
+              <label>Réserve fixe (bar)<input type="number" value="50" readOnly disabled/></label>
               <label>Consommation d’air (L/min)<input type="number" min="0" value={ariConsumption} onChange={e=>setAriConsumption(e.target.value)}/></label>
             </div>
-            <div className="ari-results"><div><span>Air utilisable avant réserve</span><b>{ariUsableAir.toFixed(0)} L</b></div><div className="ari-total"><span>Autonomie théorique</span><strong>{ariFlow>0?ariMinutes+" min "+String(ariSeconds).padStart(2,'0')+" s":"—"}</strong></div></div>
-            <p className="ari-note">Calcul : volume bouteille × (pression actuelle − pression de réserve) ÷ consommation. Exemple de calcul : bouteille 6,8 L, 300 bar, réserve 50 bar et consommation de référence 40 L/min d’air libre. Ce débit n’est pas une valeur garantie : la consommation réelle varie fortement avec l’effort, le stress, la condition physique et les conditions d’intervention. Respectez les alarmes, les consignes de sécurité et les procédures de votre SDIS ; ce calcul ne remplace jamais la gestion opérationnelle de l’autonomie.</p>
+            <div className="ari-results"><div><span>Air disponible (réserve comprise)</span><b>{ariUsableAir.toFixed(0)} L</b></div><div className="ari-total"><span>Temps restant (réserve comprise)</span><strong>{ariFlow>0?ariMinutes+" min "+String(ariSeconds).padStart(2,'0')+" s":"—"}</strong></div></div>
+            <p className="ari-note">Calcul : volume bouteille × pression actuelle ÷ consommation. Réserve fixe de 50 bar incluse dans le temps affiché. Valeurs initiales : bouteille 6 L, pression 300 bar et consommation 65 L/min. Ce débit n’est pas une valeur garantie : la consommation réelle varie fortement avec l’effort, le stress, la condition physique et les conditions d’intervention. Respectez les alarmes, les consignes de sécurité et les procédures de votre SDIS ; ce calcul ne remplace jamais la gestion opérationnelle de l’autonomie.</p>
           </div>
           <div className="tool-card loss-card"><div className="tool-title"><div className="quick-icon"><Flame/></div><div><b>Pertes de charge</b><span>Estimation hydraulique des tuyaux</span></div></div>
             <div className="loss-inputs"><label>Diamètre du tuyau<select value={diameter} onChange={e=>{setDiameter(e.target.value);setFlow(String(nominalLoss[e.target.value].flow));}}><option value="45">Ø 45 mm</option><option value="70">Ø 70 mm</option><option value="110">Ø 110 mm</option></select></label><label>Débit (L/min)<input type="number" min="0" value={flow} onChange={e=>setFlow(e.target.value)}/></label><label>Longueur (m)<input type="number" min="0" value={length} onChange={e=>setLength(e.target.value)}/></label><label>Dénivelé (m) <small>(+ montée / − descente)</small><input type="number" value={elevation} onChange={e=>setElevation(e.target.value)}/></label></div>
