@@ -1406,7 +1406,7 @@ h1,h2,h3,.brand b,.hero h1,.page-heading h1,.detail-head h1{
 .legal-nav-links button:hover{border-color:#b83240;color:#fff}
 .legal-updated{margin:17px 0 7px;color:#777f8b;font-size:9px;letter-spacing:.3px}
 .legal-back{display:inline-flex;align-items:center;gap:7px}
-.auth-form label.legal-acceptance{display:flex;flex-direction:row;align-items:flex-start;gap:10px;margin:4px 0 2px;color:#b4bac4;font-size:10px;line-height:1.65}
+.auth-form .legal-acceptance{display:flex;flex-direction:row;align-items:flex-start;gap:10px;margin:4px 0 2px;color:#b4bac4;font-size:10px;line-height:1.65}
 .legal-acceptance input{flex:none;width:15px;height:15px;margin:1px 0 0;accent-color:#c83240}
 .legal-acceptance span{display:block}
 .inline-legal-link{color:#f07882;font-size:inherit}
@@ -1417,5 +1417,5 @@ h1,h2,h3,.brand b,.hero h1,.page-heading h1,.detail-head h1{
 [data-theme="light"] .legal-nav{border-color:#e4dccb}
 [data-theme="light"] .legal-nav-links button{background:#f8f3e9;border-color:#e4dccb;color:#465160}
 [data-theme="light"] .app-footer nav button{color:#596575}
-[data-theme="light"] .auth-form label.legal-acceptance{color:#596575}
+[data-theme="light"] .auth-form .legal-acceptance{color:#596575}
 @media(max-width:700px){.legal-sections{grid-template-columns:1fr}.legal-nav{grid-template-columns:1fr}.app-footer{padding:16px;flex-direction:column}.app-footer nav{gap:9px 13px}.legal-section{padding:17px}.legal-nav{padding:16px}}
