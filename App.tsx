@@ -738,7 +738,7 @@ function App() {
       {interventionSection==='commandement'&&<section className="intervention-section">
         {!interventionSheet && <button className="intervention-back" onClick={goInterventionMenu}>← Retour à l’accueil intervention</button>}
         <div className="intervention-intro"><span>COMMANDEMENT</span><h1>{interventionSheet?interventionSheet.title:interventionBlock==='FICHES'?'Fiches mémo':'Choisir une rubrique'}</h1></div>
-        {interventionSheet ? <><button className="intervention-back" onClick={()=>setInterventionSheet(null)}>← Retour</button><p className="intervention-sheet-summary">{interventionSheet.summary}</p><ol className="intervention-sheet-body">{interventionSheet.body.map((line,i)=><li key={i}>{line}</li>)}</ol></>
+        {interventionSheet ? <><button className="intervention-back" onClick={()=>setInterventionSheet(null)}>← Retour</button><p className="intervention-sheet-summary">{interventionSheet.summary}</p><SheetContent body={interventionSheet.body} className="intervention-sheet-body"/></>
         : interventionBlock==='FICHES' ? <>
           <button className="intervention-back" onClick={()=>{setInterventionBlock(null);setQuery('');}}>← Retour aux rubriques</button>
           <input className="intervention-search" value={query} onChange={e=>setQuery(e.target.value)} placeholder="Rechercher une fiche…"/>
