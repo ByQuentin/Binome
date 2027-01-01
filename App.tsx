@@ -358,15 +358,30 @@ function App() {
   };
   const submitAuth = async (event:FormEvent) => {
     event.preventDefault();
-    if (!supabase) return;
-    setAuthBusy(true); setAuthMessage('');
-    const result = authMode==='signup'
-      ? await supabase.auth.signUp({email,password,options:{emailRedirectTo:window.location.origin + window.location.pathname,data:{display_name:displayName.trim()}}})
-      : await supabase.auth.signInWithPassword({email,password});
-    setAuthBusy(false);
-    if (result.error) setAuthMessage(result.error.message);
-    else if (authMode==='signup' && !result.data.session) setAuthMessage('Compte créé. Vérifiez votre boîte mail pour confirmer votre adresse.');
-    else { setUser(result.data.user); setAuthMessage('Connexion réussie.'); }
+    if (!supabase || authBusy) return;
+    setAuthBusy(true);
+    setAuthMessage('');
+    let timeoutId: number | undefined;
+    try {
+      const request = authMode==='signup'
+        ? supabase.auth.signUp({email:email.trim(),password,options:{emailRedirectTo:window.location.origin + window.location.pathname,data:{display_name:displayName.trim()}}})
+        : supabase.auth.signInWithPassword({email:email.trim(),password});
+      const timeout = new Promise<never>((_,reject) => {
+        timeoutId = window.setTimeout(() => reject(new Error('La connexion prend trop de temps. Vérifiez votre connexion Internet puis réessayez.')), 15000);
+      });
+      const result = await Promise.race([request,timeout]);
+      if (result.error) setAuthMessage(result.error.message);
+      else if (authMode==='signup' && !result.data.session) setAuthMessage('Compte créé. Vérifiez votre boîte mail pour confirmer votre adresse.');
+      else {
+        setUser(result.data.user);
+        setAuthMessage('Connexion réussie.');
+      }
+    } catch (error) {
+      setAuthMessage(error instanceof Error ? error.message : 'Impossible de se connecter. Vérifiez votre connexion puis réessayez.');
+    } finally {
+      if (timeoutId !== undefined) window.clearTimeout(timeoutId);
+      setAuthBusy(false);
+    }
   };
   const signInWithGoogle = async () => {
     if (!supabase) return;
