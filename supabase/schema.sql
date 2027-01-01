@@ -276,14 +276,11 @@ create trigger protect_profile_updates before update on public.profiles for each
 create or replace function private.handle_new_user_profile()
 returns trigger language plpgsql security definer set search_path=''
 as $$
-declare requested_role text; safe_role public.app_role; requested_name text; requested_org text;
+declare requested_name text;
 begin
-  requested_role:=coalesce(new.raw_user_meta_data->>'role','civil');
-  if requested_role in ('pompier','association','civil') then safe_role:=requested_role::public.app_role; else safe_role:='civil'::public.app_role; end if;
   requested_name:=coalesce(new.raw_user_meta_data->>'display_name',new.raw_user_meta_data->>'full_name',new.raw_user_meta_data->>'name','');
-  requested_org:=nullif(left(btrim(coalesce(new.raw_user_meta_data->>'organization_name','')),120),'');
   insert into public.profiles(id,email,display_name,role,organization_name)
-  values(new.id,new.email,nullif(left(requested_name,80),''),case when safe_role='association' and requested_org is null then 'civil'::public.app_role else safe_role end,case when safe_role='association' then requested_org else null end)
+  values(new.id,new.email,nullif(left(requested_name,80),''),'civil'::public.app_role,null)
   on conflict(id) do update set email=excluded.email;
   return new;
 end;
