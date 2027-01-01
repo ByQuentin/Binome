@@ -3,7 +3,7 @@ import {
   Activity, ArrowRight, BookOpen, Bookmark, BookmarkCheck, Check, ChevronRight,
   ClipboardList, Clock3, Flame, Gauge, HeartPulse, Home, Info, LogIn, LogOut,
   Menu, Search, Shield, Target, UserRound, Wrench, X, LockKeyhole, Save, Sun, Moon,
-  Brain, Wind, Radio, Car, TreePine
+  Brain, Wind, Radio, Car, TreePine, LayoutGrid
 } from 'lucide-react';
 import { createClient, type SupabaseClient, type User } from '@supabase/supabase-js';
 import EditorPanel from './EditorPanel';
@@ -485,6 +485,7 @@ function App() {
     {key:'INCENDIE',label:'Incendie',icon:Flame},
     {key:'SECOURS ROUTIER',label:'Secours routier',icon:Car},
     {key:'FEN',label:'Feux espaces naturels',icon:TreePine},
+    {key:'DIV',label:'Divers',icon:LayoutGrid},
   ];
   const commandementSheets = sheets.filter(s=>s.category==='COMMANDEMENT' && s.kind==='Urgence');
   const radioSheet = commandementSheets.find(s=>s.title.toLowerCase().includes('transmission')) ?? null;
@@ -495,7 +496,7 @@ function App() {
     <main className="intervention-content">
       {interventionSection==='menu'&&<><div className="intervention-intro"><span>ACCÈS RAPIDE</span><h1>De quoi avez-vous besoin ?</h1></div>
         <button className="intervention-action intervention-action-suap" onClick={()=>goInterventionSection('fiches-suap')}><HeartPulse/><span><b>Fiche mémo SUAP</b><small>Bilans, gestes et conduites à tenir secours à personne</small></span><ChevronRight/></button>
-        <button className="intervention-action intervention-action-autre" onClick={()=>goInterventionSection('fiches-autre')}><Flame/><span><b>Fiche mémo autre</b><small>Incendie, secours routier, feux d’espaces naturels, divers</small></span><ChevronRight/></button>
+        <button className="intervention-action intervention-action-autre" onClick={()=>goInterventionSection('fiches-autre')}><Flame/><span><b>Fiche mémo autre</b><small>Incendie, secours routier, feux d’espaces naturels et interventions diverses (animaux, inondations, bâchages…)</small></span><ChevronRight/></button>
         <button className="intervention-action intervention-action-commandement" onClick={()=>goInterventionSection('commandement')}><Radio/><span><b>Commandement</b><small>Procédures radio, de commandement et fiches mémo</small></span><ChevronRight/></button>
         <button className="intervention-action intervention-action-tools" onClick={()=>goInterventionSection('tools')}><Wrench/><span><b>Outils</b><small>Pouls et pertes de charge</small></span><ChevronRight/></button>
         <p className="intervention-warning">Mode simplifié : les fiches restent des aides-mémoires généraux et ne remplacent jamais les protocoles et ordres de votre SDIS.</p>
