@@ -78,7 +78,7 @@ const nav: {label:Page; icon:any}[] = [
 const nominalLoss: Record<string, {flow:number; loss:number}> = {
   '45': {flow:250,loss:1.5}, '70': {flow:500,loss:0.55}, '110': {flow:1000,loss:0.28}
 };
-const APP_VERSION = '0.8.1';
+const APP_VERSION = '0.10.0';
 const supabaseUrl = (import.meta.env.VITE_SUPABASE_URL as string | undefined) || 'https://jmljypcvhxhidmcuecik.supabase.co';
 const supabaseAnonKey = (import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined) || 'sb_publishable_zFNLejwB5eGod9lREqaXlg_uhce60Q_';
 const supabase: SupabaseClient = createClient(supabaseUrl, supabaseAnonKey);
@@ -521,16 +521,44 @@ function App() {
         <div className="notice"><Info size={18}/><p><b>Information de formation.</b> Cette fiche est un aide-mémoire général. Elle ne remplace ni les référentiels, ni les protocoles, ni les ordres opérationnels de votre SDIS. Faites valider les contenus avant tout usage opérationnel.</p></div>
       </section> : <>
       {page==='Édition' && profile && (profile.role==='admin'||profile.role==='editeur') && <EditorPanel supabase={supabase} isAdmin={profile.role==='admin'} currentUserId={user?.id??''} onContentChanged={refreshContent}/>}
-      {page==='Accueil' && <section className="content">
-        <div className="intervention-banner"><div><span className="eyebrow red">SUR LE TERRAIN</span><b>Mode Intervention</b><small>Une interface épurée, pensée pour aller à l’essentiel.</small></div><button onClick={()=>{setInterventionSection('menu');setIntervention(true);}}>ACTIVER <ArrowRight size={17}/></button></div>
-        <div className="hero"><div className="hero-copy"><span className="eyebrow red">L’ESSENTIEL, À PORTÉE DE MAIN</span><h1>Votre binôme<br/><em>vous accompagne.</em></h1><p>Les bons repères, les outils utiles et l’entraînement au même endroit.</p><button className="primary-btn" onClick={()=>go('Fiches')}>Explorer les fiches <ArrowRight size={17}/></button></div><div className="hero-emblem"><div className="emblem-ring"><Shield size={82} strokeWidth={1.2}/><span>✚</span></div><small>PRÉPARER · AGIR · PROGRESSER</small></div><div className="hero-glow"/></div>
-        <div className="section-title"><div><span className="eyebrow">ACCÈS RAPIDE</span><h2>Que recherchez-vous ?</h2></div></div>
-        <div className="quick-grid">
-          <button className="quick-card" onClick={()=>go('Fiches')}><div className="quick-icon red-bg"><BookOpen/></div><b>Fiches mémo</b><span>Repères par domaine</span><ArrowRight/></button>
-          <button className="quick-card" onClick={()=>go('Outils')}><div className="quick-icon"><Wrench/></div><b>Outils pratiques</b><span>Calculateurs & chronos</span><ArrowRight/></button>
-          <button className="quick-card" onClick={()=>go('Quiz')}><div className="quick-icon"><Target/></div><b>Entraînement</b><span>Testez vos connaissances</span><ArrowRight/></button>
+      {page==='Accueil' && <section className="content home-content">
+        <div className="home-heading">
+          <div className="home-heading-copy">
+            <span className="eyebrow red">VOTRE ESPACE POMPIER</span>
+            <h1>Tout votre métier,<br/><em>au même endroit.</em></h1>
+            <p>Les ressources utiles pour préparer, intervenir et progresser.</p>
+          </div>
+          <div className={`home-connectivity ${isOnline?'online':'offline'}`}><i/>{isOnline?'Connecté':'Hors ligne'}</div>
         </div>
-        <div className="section-title"><div><span className="eyebrow">À DÉCOUVRIR</span><h2>Fiches récentes</h2></div><button className="text-link" onClick={()=>go('Fiches')}>Tout voir <ArrowRight size={15}/></button></div>
+        <div className="home-intervention-strip">
+          <div className="home-intervention-icon"><Flame size={19}/></div>
+          <div className="home-intervention-copy"><span>MODE INTERVENTION</span><b>Les informations essentielles, sans détour.</b></div>
+          <button onClick={()=>{setInterventionSection('menu');setIntervention(true);}}>Ouvrir <ArrowRight size={16}/></button>
+        </div>
+        <div className="home-section-heading">
+          <div><span>VOTRE QUOTIDIEN</span><h2>Accès rapide</h2></div>
+        </div>
+        <div className="home-quick-links">
+          <button className="home-quick-link" onClick={()=>go('Fiches')}>
+            <span className="home-quick-icon"><BookOpen size={20}/></span>
+            <span className="home-quick-copy"><b>Fiches mémo</b><small>Les repères par domaine</small></span>
+            <ChevronRight size={17}/>
+          </button>
+          <button className="home-quick-link" onClick={()=>go('Outils')}>
+            <span className="home-quick-icon"><Wrench size={20}/></span>
+            <span className="home-quick-copy"><b>Outils pratiques</b><small>Calculs et chronomètres</small></span>
+            <ChevronRight size={17}/>
+          </button>
+          <button className="home-quick-link" onClick={()=>go('Quiz')}>
+            <span className="home-quick-icon"><Target size={20}/></span>
+            <span className="home-quick-copy"><b>Entraînement</b><small>Entretenir ses connaissances</small></span>
+            <ChevronRight size={17}/>
+          </button>
+        </div>
+        <div className="home-section-heading home-latest-heading">
+          <div><span>POUR RESTER PRÊT</span><h2>Fiches à consulter</h2></div>
+          <button className="text-link" onClick={()=>go('Fiches')}>Toutes les fiches <ArrowRight size={15}/></button>
+        </div>
         <div className="sheet-list">{sheets.filter(s=>s.kind==='Urgence').slice(0,3).map(s=><SheetRow key={s.id} sheet={s} onOpen={setOpened} saved={favorites.includes(s.id)} onSave={toggleFav} canSave={!!user}/>)}</div>
       </section>}
       {(page==='Fiches'||page==='Favoris') && <section className="content">
