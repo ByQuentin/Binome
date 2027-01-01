@@ -8,7 +8,7 @@ import { createClient, type SupabaseClient, type User } from '@supabase/supabase
 import EditorPanel from './EditorPanel';
 
 type Page = 'Accueil' | 'Fiches' | 'Outils' | 'Quiz' | 'Favoris' | 'Membre' | 'Édition';
-type Sheet = { id: string; category: string; title: string; summary: string; body: string[]; tag: string; kind?: 'Situation' | 'Formation'; source?: string };
+type Sheet = { id: string; category: string; title: string; summary: string; body: string[]; tag: string; kind?: 'Situation' | 'Formation' | null; source?: string | null };
 type QuizQuestion = { id: string; q: string; answers: string[]; correct: number; explain: string };
 type DailyAnswer = { selected_index: number; points: number; question_date: string };
 type AppRole = 'admin' | 'editeur' | 'vip' | 'pompier' | 'association' | 'civil';
