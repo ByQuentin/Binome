@@ -1,12 +1,13 @@
 -- BINÔME — complete database schema.
--- Safe to run once on a fresh project; policies and trigger are recreated idempotently.
+-- Run on a fresh project. The live project also has a follow-up migration
+-- protecting self-service role changes and moving trigger functions to private.
 
 begin;
 
 create schema if not exists private;
 revoke all on schema private from public, anon, authenticated;
 
-do $
+do $$
 begin
   create type public.app_role as enum ('admin', 'editeur', 'vip', 'pompier', 'association', 'civil');
 exception
@@ -51,6 +52,7 @@ as $$
 declare
   requested_role text;
   safe_role public.app_role;
+  requested_name text;
 begin
   requested_role := coalesce(new.raw_user_meta_data ->> 'role', 'civil');
 
@@ -60,17 +62,26 @@ begin
     safe_role := 'civil'::public.app_role;
   end if;
 
+  requested_name := coalesce(
+    new.raw_user_meta_data ->> 'display_name',
+    new.raw_user_meta_data ->> 'full_name',
+    new.raw_user_meta_data ->> 'name',
+    ''
+  );
+
   insert into public.profiles (id, display_name, role, organization_name)
   values (
     new.id,
     nullif(left(requested_name, 80), ''),
     case
-      when safe_role = 'association' and nullif(btrim(coalesce(new.raw_user_meta_data ->> 'organization_name', '')), '') is null
+      when safe_role = 'association'
+       and nullif(btrim(coalesce(new.raw_user_meta_data ->> 'organization_name', '')), '') is null
       then 'civil'::public.app_role
       else safe_role
     end,
     case
-      when safe_role = 'association' and nullif(btrim(coalesce(new.raw_user_meta_data ->> 'organization_name', '')), '') is not null
+      when safe_role = 'association'
+       and nullif(btrim(coalesce(new.raw_user_meta_data ->> 'organization_name', '')), '') is not null
       then nullif(left(btrim(new.raw_user_meta_data ->> 'organization_name'), 120), '')
       else null
     end
@@ -86,12 +97,11 @@ create trigger on_auth_user_created_create_profile
 after insert on auth.users
 for each row execute function private.handle_new_user_profile();
 
-
 create or replace function private.protect_profile_updates()
 returns trigger
 language plpgsql
 set search_path = ''
-as $
+as $$
 begin
   if auth.uid() is not null then
     if auth.uid() <> old.id then
@@ -104,6 +114,7 @@ begin
       raise exception 'You cannot assign a privileged role to yourself';
     end if;
   end if;
+
   if new.role = 'association' and nullif(btrim(coalesce(new.organization_name, '')), '') is null then
     raise exception 'Association name is required for the Association profile';
   end if;
@@ -112,7 +123,8 @@ begin
   end if;
   return new;
 end;
-$;
+$$;
+
 revoke execute on function private.protect_profile_updates() from public, anon, authenticated;
 drop trigger if exists protect_profile_updates on public.profiles;
 create trigger protect_profile_updates
