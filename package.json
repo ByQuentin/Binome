@@ -1,11 +1,11 @@
 {
   "name": "binome-pompier",
   "private": true,
-  "version": "0.17.2",
+  "version": "0.18.0",
   "type": "module",
   "scripts": {
     "dev": "vite --host 0.0.0.0",
-    "build": "vite build",
+    "build": "vite build && node scripts/create-404.mjs",
     "preview": "vite preview --host 0.0.0.0"
   },
   "dependencies": {
