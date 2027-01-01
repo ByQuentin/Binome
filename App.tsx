@@ -127,7 +127,7 @@ function App() {
 
   const today = localDateKey();
   const dailyQuestions = useMemo(() => Object.values(quizSets).flat(),[]);
-  const dailyQuestion = dailyQuestions[today.split('-').join('').split('').reduce((sum,digit)=>sum+Number(digit),0)%dailyQuestions.length];
+  const dailyQuestion = dailyQuestions[Number(today.replaceAll('-',''))%dailyQuestions.length];
   const dailyPoints = dailyAnswer?.points ?? 0;
   const filtered = useMemo(() => sheets.filter(s =>
     (category==='TOUT' || s.category===category) &&
