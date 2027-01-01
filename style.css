@@ -1472,3 +1472,5 @@ h1,h2,h3,.brand b,.hero h1,.page-heading h1,.detail-head h1{
 [data-theme="light"] .account-delete-zone{background:#fbf2ed}
 @media(max-width:850px){.global-search-box{width:clamp(125px,25vw,200px)}.reports-workspace{grid-template-columns:1fr}.reports-list{max-height:330px}}
 @media(max-width:620px){.topbar{gap:7px}.global-search-box{width:clamp(112px,36vw,170px);gap:5px;padding:0 7px}.global-search-box input{font-size:10px}.top-actions{gap:7px}.global-search-overlay{inset:58px 0 0}.global-search-results{right:10px;width:calc(100vw - 20px)}.report-form{padding:16px}.report-detail{padding:16px}.danger-btn{width:100%}}
+
+@media(max-width:620px){.top-actions .status{display:none}}
