@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { BookOpen, ClipboardList, Users, Plus, Save, Trash2, Shield, Search, FileText, Tag, Eye, Pencil, Layers, CheckCircle2, Bold, Italic, Heading2, Heading3, List, ListOrdered, Quote, MinusCircle, UserRound, Mail, CalendarDays, ShieldCheck, Award } from 'lucide-react';
+import { BookOpen, ClipboardList, Users, Plus, Save, Trash2, Shield, Search, FileText, Tag, Eye, Pencil, Layers, CheckCircle2, Bold, Italic, Heading2, Heading3, List, ListOrdered, Quote, MinusCircle, UserRound, Mail, CalendarDays, ShieldCheck, Award, Flag, ChevronRight } from 'lucide-react';
 import SheetContent from './SheetContent';
 
 type AppRole = 'admin' | 'editeur' | 'vip' | 'pompier' | 'civil';
 type Sheet = { id:string; category:string; kind:'Révision'|'Formation'|'Urgence'|null; title:string; summary:string; body:string[]; tag:string; source:string|null; sort_order:number };
 type Question = { id:string; category:string; question:string; answers:string[]; correct_index:number; explanation:string; sort_order:number };
 type Member = { id:string; email:string|null; display_name:string|null; role:AppRole; organization_name:string|null; created_at:string };
+type Report = {id:string;user_id:string|null;category:string;subject:string;message:string;page_path:string|null;status:'Nouveau'|'En cours'|'Résolu'|'Fermé';admin_note:string|null;created_at:string;updated_at:string};
 type Props = { supabase:SupabaseClient; isAdmin:boolean; currentUserId:string; onContentChanged:()=>Promise<void> };
 const roleLabels:Record<AppRole,string> = {admin:'Admin',editeur:'Éditeur',vip:'VIP',pompier:'Pompier',civil:'Civil'};
 const sheetCategories = ['SUAP','INCENDIE','FEUX ESPACES NATURELS','SECOURS ROUTIER','INONDATION','ÉLECTRICITÉ','COMMANDEMENT'];
@@ -15,10 +16,13 @@ const emptySheet = ():Sheet => ({id:'',category:'SUAP',kind:'Urgence',title:'',s
 const emptyQuestion = ():Question => ({id:'',category:'SUAP',question:'',answers:['','','',''],correct_index:0,explanation:'',sort_order:0});
 
 export default function EditorPanel({supabase,isAdmin,currentUserId,onContentChanged}:Props) {
-  const [tab,setTab] = useState<'Fiches'|'Quiz'|'Membres'>('Fiches');
+  const [tab,setTab] = useState<'Fiches'|'Quiz'|'Membres'|'Signalements'>('Fiches');
   const [sheets,setSheets] = useState<Sheet[]>([]);
   const [questions,setQuestions] = useState<Question[]>([]);
   const [members,setMembers] = useState<Member[]>([]);
+  const [reports,setReports] = useState<Report[]>([]);
+  const [selectedReport,setSelectedReport] = useState<string|null>(null);
+  const [reportNote,setReportNote] = useState('');
   const [sheetDraft,setSheetDraft] = useState<Sheet>(emptySheet());
   const [questionDraft,setQuestionDraft] = useState<Question>(emptyQuestion());
   const [memberDraft,setMemberDraft] = useState<Member|null>(null);
@@ -52,10 +56,11 @@ export default function EditorPanel({supabase,isAdmin,currentUserId,onContentCha
 
   const loadData = async () => {
     setError('');
-    const [s,q,m] = await Promise.all([
+    const [s,q,m,r] = await Promise.all([
       supabase.from('content_sheets').select('*').order('title',{ascending:true}),
-      supabase.from('quiz_questions').select('*').order('category',{ascending:true}).order('question',{ascending:true}),
-      supabase.from('profiles').select('id,email,display_name,role,organization_name,created_at').order('created_at',{ascending:false})
+      supabase.rpc('get_editor_quiz_questions'),
+      supabase.from('profiles').select('id,email,display_name,role,organization_name,created_at').order('created_at',{ascending:false}),
+      supabase.from('user_reports').select('*').order('created_at',{ascending:false})
     ]);
     if(s.error) setError('Chargement des fiches impossible : '+s.error.message);
     else setSheets((s.data??[]) as Sheet[]);
@@ -63,6 +68,8 @@ export default function EditorPanel({supabase,isAdmin,currentUserId,onContentCha
     else setQuestions((q.data??[]).map((row:any)=>({...row,answers:Array.isArray(row.answers)?row.answers:[]})).sort((a:any,b:any)=>a.category.localeCompare(b.category,'fr')||a.question.localeCompare(b.question,'fr')) as Question[]);
     if(m.error) setError('Chargement des membres impossible : '+m.error.message);
     else setMembers((m.data??[]) as Member[]);
+    if(r.error) setError('Chargement des signalements impossible : '+r.error.message);
+    else setReports((r.data??[]) as Report[]);
   };
   useEffect(()=>{void loadData();},[]);
 
@@ -134,6 +141,16 @@ export default function EditorPanel({supabase,isAdmin,currentUserId,onContentCha
       else setMemberPoints(Number(data??0));
     }
   };
+  const updateReportStatus = async (id:string,status:Report['status']) => {
+    const {error:e}=await supabase.from('user_reports').update({status,updated_at:new Date().toISOString()}).eq('id',id);
+    if(e){setError('Impossible de modifier le statut : '+e.message);return;}
+    setReports(current=>current.map(report=>report.id===id?{...report,status}:report));setMessage('Statut du signalement mis à jour.');
+  };
+  const saveReportNote = async (id:string) => {
+    const {error:e}=await supabase.from('user_reports').update({admin_note:reportNote.trim()||null,updated_at:new Date().toISOString()}).eq('id',id);
+    if(e){setError('Impossible d’enregistrer la note : '+e.message);return;}
+    setReports(current=>current.map(report=>report.id===id?{...report,admin_note:reportNote.trim()||null}:report));setMessage('Note interne enregistrée.');
+  };
   const removeMemberPoints = async () => {
     if(!memberDraft || !isAdmin || memberDraft.role==='admin') return;
     const amount=Number(pointsToRemove);
@@ -162,6 +179,7 @@ export default function EditorPanel({supabase,isAdmin,currentUserId,onContentCha
   );
   const availableQuizCategories=[...new Set([...quizCategories,...questions.map(q=>q.category)])].sort((a,b)=>a.localeCompare(b,'fr'));
   const filteredQuestions=questions.filter(q=>(q.question+' '+q.category).toLowerCase().includes(search.toLowerCase())&&(questionCategoryFilter==='Toutes'||q.category===questionCategoryFilter)).sort((a,b)=>a.category.localeCompare(b.category,'fr')||a.question.localeCompare(b.question,'fr'));
+  const filteredReports=reports.filter(r=>(r.subject+' '+r.category+' '+r.message+' '+r.status).toLowerCase().includes(search.toLowerCase()));
 
   return <section className="content editor-content">
     <div className="admin-heading"><div><span className="eyebrow red">BINÔME / ADMINISTRATION</span><h1>Centre d’administration</h1><p>Gérez les contenus et les accès de la communauté.</p></div><div className="admin-heading-mark"><Shield size={22}/><span>ZONE PRIVÉE</span></div></div>
@@ -170,6 +188,7 @@ export default function EditorPanel({supabase,isAdmin,currentUserId,onContentCha
       <button className={tab==='Fiches'?'active':''} onClick={()=>{setTab('Fiches');setError('');setMessage('');}}><BookOpen size={17}/> Fiches</button>
       <button className={tab==='Quiz'?'active':''} onClick={()=>{setTab('Quiz');setError('');setMessage('');}}><ClipboardList size={17}/> Quiz</button>
       <button className={tab==='Membres'?'active':''} onClick={()=>{setTab('Membres');setError('');setMessage('');}}><Users size={17}/> Membres <span>{members.length}</span></button>
+      <button className={tab==='Signalements'?'active':''} onClick={()=>{setTab('Signalements');setError('');setMessage('');setSearch('');}}><Flag size={17}/> Signalements <span>{reports.filter(r=>r.status==='Nouveau').length}</span></button>
     </div>
     {error&&<div className="editor-alert error">{error}</div>}{message&&<div className="editor-alert success">{message}</div>}
     {tab==='Fiches'&&<div className="editor-layout">
@@ -229,6 +248,14 @@ export default function EditorPanel({supabase,isAdmin,currentUserId,onContentCha
         <div className="quiz-question-preview"><span>APERÇU DE LA QUESTION</span><h3>{questionDraft.question||'Votre question apparaîtra ici'}</h3><div>{questionDraft.answers.map((answer,i)=><p className={questionDraft.correct_index===i?'is-correct':''} key={i}><b>{String.fromCharCode(65+i)}</b>{answer||'Proposition à compléter'}{questionDraft.correct_index===i&&<em>Bonne réponse</em>}</p>)}</div></div>
         <div className="editor-save-row"><span><CheckCircle2 size={15}/> La question sera publiée dans les quiz et pourra être tirée pour la question du jour.</span><button className="primary-btn" disabled={busy}><Save size={16}/>{busy?'Enregistrement…':'Enregistrer la question'}</button></div>
       </form>
+    </div>}
+    {tab==='Signalements'&&<div className="reports-workspace">
+      <aside className="editor-list-panel reports-directory"><div className="editor-panel-head"><div><span className="eyebrow">RETOURS UTILISATEURS</span><b>Signalements reçus</b></div><div className="members-total"><strong>{reports.length}</strong><span>TOTAL</span></div></div>
+        <div className="members-search"><Search size={16}/><input aria-label="Rechercher un signalement" value={search} onChange={e=>setSearch(e.target.value)} placeholder="Sujet, type ou contenu…"/></div>
+        <div className="editor-list-count">{filteredReports.length} signalement(s) · {reports.filter(r=>r.status==='Nouveau').length} nouveau(x)</div>
+        <div className="reports-list">{filteredReports.map(r=><button key={r.id} className={selectedReport===r.id?'selected':''} onClick={()=>{setSelectedReport(r.id);setReportNote(r.admin_note??'');}}><span className={'report-status-dot status-'+r.status.toLowerCase().replace(' ','-')}/><span><b>{r.subject}</b><small>{r.category} · {new Date(r.created_at).toLocaleDateString('fr-FR')} · {r.status}</small></span><ChevronRight size={15}/></button>)}{filteredReports.length===0&&<p className="editor-empty">Aucun signalement correspondant.</p>}</div>
+      </aside>
+      <div className="report-detail-column">{(()=>{const report=reports.find(r=>r.id===selectedReport);return report?<article className="editor-form report-detail"><span className="eyebrow">{report.category.toUpperCase()}</span><h2>{report.subject}</h2><p className="report-detail-date">Reçu le {new Date(report.created_at).toLocaleString('fr-FR')}</p><p className="report-detail-page">Signalé par : {members.find(member=>member.id===report.user_id)?.display_name||members.find(member=>member.id===report.user_id)?.email||(report.user_id?'Compte membre':'Compte supprimé ou anonymisé')}</p><div className="report-detail-message">{report.message}</div><p className="report-detail-page">Page concernée : {report.page_path||'Non précisée'}</p><label>État du traitement<select value={report.status} onChange={e=>void updateReportStatus(report.id,e.target.value as Report['status'])}><option>Nouveau</option><option>En cours</option><option>Résolu</option><option>Fermé</option></select></label><label>Note interne<textarea rows={5} maxLength={2000} value={reportNote} onChange={e=>setReportNote(e.target.value)} placeholder="Suivi interne, réponse apportée, action réalisée…"/></label><button type="button" className="primary-btn" onClick={()=>void saveReportNote(report.id)}><Save size={16}/> Enregistrer la note</button></article>:<div className="editor-form members-empty-state"><div className="members-empty-icon"><Flag size={25}/></div><span className="eyebrow">SUIVI DES RETOURS</span><h2>Sélectionnez un signalement</h2><p>Les signalements envoyés depuis l’application apparaîtront ici pour être traités par l’équipe.</p></div>;})()}</div>
     </div>}
     {tab==='Membres'&&<div className="members-workspace">
       <aside className="editor-list-panel members-directory">

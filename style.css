@@ -1419,3 +1419,58 @@ h1,h2,h3,.brand b,.hero h1,.page-heading h1,.detail-head h1{
 [data-theme="light"] .app-footer nav button{color:#596575}
 [data-theme="light"] .auth-form .legal-acceptance{color:#596575}
 @media(max-width:700px){.legal-sections{grid-template-columns:1fr}.legal-nav{grid-template-columns:1fr}.app-footer{padding:16px;flex-direction:column}.app-footer nav{gap:9px 13px}.legal-section{padding:17px}.legal-nav{padding:16px}}
+
+
+/* BINÔME 0.20.0 — recherche globale, signalements et sécurité du compte */
+.global-search-box{display:flex;align-items:center;gap:8px;width:clamp(150px,22vw,260px);padding:0 10px;border:1px solid var(--line);border-radius:6px;background:var(--surface);color:var(--muted)}
+.global-search-box input{width:100%;min-width:0;padding:9px 0;border:0!important;outline:0;background:transparent!important;color:var(--text);font:inherit;font-size:11px;box-shadow:none!important}
+.global-search-box input::placeholder{color:var(--muted)}
+.global-search-box>button{display:grid;place-items:center;flex:none;padding:3px;border:0;background:transparent;color:var(--muted);cursor:pointer}
+.global-search-overlay{position:fixed;z-index:90;inset:64px 0 0;background:rgba(5,7,10,.34);backdrop-filter:blur(2px)}
+.global-search-results{position:absolute;top:10px;right:18px;width:min(560px,calc(100vw - 28px));max-height:min(72vh,650px);overflow:auto;border:1px solid var(--line);border-radius:8px;background:var(--surface);box-shadow:0 18px 55px rgba(0,0,0,.24)}
+.global-search-hint{margin:0;padding:20px;color:var(--muted);font-size:12px}
+.global-search-group{padding:10px;border-bottom:1px solid var(--line)}
+.global-search-group:last-child{border-bottom:0}
+.global-search-group>span{display:block;padding:4px 8px 8px;color:var(--muted);font-size:9px;font-weight:850;letter-spacing:1px}
+.global-search-group>button{display:flex;align-items:center;gap:11px;width:100%;padding:10px 9px;border:0;border-radius:5px;background:transparent;color:var(--text);text-align:left;cursor:pointer}
+.global-search-group>button:hover{background:var(--surface-soft)}
+.global-search-group>button>svg:first-child{flex:none;color:var(--accent)}
+.global-search-group>button>span{display:flex;flex:1;flex-direction:column;gap:4px;min-width:0}
+.global-search-group>button b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11px}
+.global-search-group>button small{color:var(--muted);font-size:9px}
+.global-search-group>button>svg:last-child{flex:none;color:var(--muted)}
+.report-content .page-heading{margin-bottom:22px}
+.report-form{display:flex;flex-direction:column;gap:15px;max-width:720px;padding:24px;border:1px solid var(--line);border-radius:8px;background:var(--surface)}
+.report-form label,.report-detail label{display:flex;flex-direction:column;gap:7px;color:var(--text);font-size:11px;font-weight:750}
+.report-form input,.report-form select,.report-form textarea,.report-detail textarea,.report-detail select,.account-delete-zone input{width:100%;padding:12px;border:1px solid var(--line);border-radius:5px;background:var(--bg);color:var(--text);font:inherit;font-size:12px}
+.report-form textarea,.report-detail textarea{resize:vertical;line-height:1.6}
+.report-context{margin:0;color:var(--muted);font-size:10px}
+.account-delete-zone{display:flex;flex-direction:column;gap:12px;padding:16px;border:1px solid rgba(200,50,64,.35);border-radius:6px;background:rgba(200,50,64,.045)}
+.account-delete-zone>p{margin:0;color:var(--muted);font-size:10px;line-height:1.65}
+.account-delete-zone label{display:flex;flex-direction:column;gap:7px;color:var(--text);font-size:10px}
+.danger-btn{align-self:flex-start;padding:11px 14px;border:1px solid rgba(200,50,64,.55);border-radius:5px;background:#a92735;color:#fff;font-size:10px;font-weight:800;cursor:pointer}
+.danger-btn:disabled{opacity:.42;cursor:not-allowed}
+.reports-workspace{display:grid;grid-template-columns:minmax(260px,.78fr) minmax(0,1.22fr);gap:14px;align-items:start}
+.reports-directory{min-width:0}
+.reports-list{max-height:680px;overflow:auto;padding:5px 9px 10px}
+.reports-list>button{display:grid;grid-template-columns:8px minmax(0,1fr) 14px;align-items:center;gap:10px;width:100%;padding:13px 8px;border:0;border-bottom:1px solid var(--line);border-radius:5px;background:transparent;color:var(--text);text-align:left;cursor:pointer}
+.reports-list>button:hover,.reports-list>button.selected{background:var(--surface-soft)}
+.reports-list>button.selected{box-shadow:inset 2px 0 var(--accent)}
+.reports-list>button>span:nth-child(2){display:flex;flex-direction:column;gap:5px;min-width:0}
+.reports-list>button b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11px}
+.reports-list>button small{color:var(--muted);font-size:9px}
+.report-status-dot{width:7px;height:7px;border-radius:50%;background:#c78d36}
+.report-status-dot.status-en-cours{background:#5b87be}
+.report-status-dot.status-résolu,.report-status-dot.status-fermé{background:#4b9b70}
+.report-detail{display:flex;flex-direction:column;gap:13px;padding:22px}
+.report-detail h2{margin:0;font-size:19px;line-height:1.3}
+.report-detail-date,.report-detail-page{margin:0;color:var(--muted);font-size:10px}
+.report-detail-message{padding:15px;border:1px solid var(--line);border-radius:5px;background:var(--surface-soft);color:var(--text);font-size:12px;line-height:1.7;white-space:pre-wrap;overflow-wrap:anywhere}
+.report-detail .primary-btn{align-self:flex-start;width:auto}
+[data-theme="light"] .global-search-overlay{background:rgba(38,35,29,.22)}
+[data-theme="light"] .report-form{background:#fffdf8}
+[data-theme="light"] .account-delete-zone{background:#fbf2ed}
+@media(max-width:850px){.global-search-box{width:clamp(125px,25vw,200px)}.reports-workspace{grid-template-columns:1fr}.reports-list{max-height:330px}}
+@media(max-width:620px){.topbar{gap:7px}.global-search-box{width:clamp(112px,36vw,170px);gap:5px;padding:0 7px}.global-search-box input{font-size:10px}.top-actions{gap:7px}.global-search-overlay{inset:58px 0 0}.global-search-results{right:10px;width:calc(100vw - 20px)}.report-form{padding:16px}.report-detail{padding:16px}.danger-btn{width:100%}}
+
+@media(max-width:620px){.top-actions .status{display:none}}
