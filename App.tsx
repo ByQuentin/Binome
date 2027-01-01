@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import {
   Activity, ArrowRight, BookOpen, Bookmark, BookmarkCheck, Check, ChevronRight,
   ClipboardList, Clock3, Flame, Gauge, HeartPulse, Home, Info, LogIn, LogOut,
@@ -73,8 +73,7 @@ function App() {
   const [dailyAnswer,setDailyAnswer] = useState<DailyAnswer|null>(null);
   const [dailySelection,setDailySelection] = useState<number|null>(null);
   const [user,setUser] = useState<User|null>(null);
-  const [authLoading,setAuthLoading] = useState(true);
-  const [authMode,setAuthMode] = useState<'login'|'signup'>('login');
+    const [authMode,setAuthMode] = useState<'login'|'signup'>('login');
   const [email,setEmail] = useState('');
   const [password,setPassword] = useState('');
   const [authMessage,setAuthMessage] = useState('');
@@ -92,7 +91,7 @@ function App() {
   const [elevation,setElevation] = useState('0');
 
   useEffect(() => {
-    if (!supabase) { setAuthLoading(false); return; }
+    if (!supabase) return;
     let alive = true;
     supabase.auth.getSession().then(({data}) => { if (alive) setUser(data.session?.user ?? null); });
     const {data:{subscription}} = supabase.auth.onAuthStateChange((_event,session) => {
@@ -150,7 +149,7 @@ function App() {
       if (!error) setFavorites(current=>[...current,id]);
     }
   };
-  const submitAuth = async (event:React.FormEvent) => {
+  const submitAuth = async (event:FormEvent) => {
     event.preventDefault();
     if (!supabase) return;
     setAuthBusy(true); setAuthMessage('');
