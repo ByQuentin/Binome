@@ -1,86 +1,233 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   Activity, ArrowRight, BookOpen, Bookmark, BookmarkCheck, Check, ChevronRight,
-  ClipboardList, Flame, Gauge, HeartPulse, Home, Info, Menu, Search, Shield,
-  Siren, Target, Wrench, X
+  ClipboardList, Clock3, Flame, Gauge, HeartPulse, Home, Info, LogIn, LogOut,
+  Menu, Search, Shield, Target, UserRound, Wrench, X
 } from 'lucide-react';
+import { createClient, type SupabaseClient, type User } from '@supabase/supabase-js';
 
-type Page = 'Accueil' | 'Fiches' | 'Outils' | 'Quiz' | 'Favoris';
+type Page = 'Accueil' | 'Fiches' | 'Outils' | 'Quiz' | 'Favoris' | 'Membre';
 type Sheet = { id: string; category: string; title: string; summary: string; body: string[]; tag: string };
+type QuizQuestion = { id: string; q: string; answers: string[]; correct: number; explain: string };
+type DailyAnswer = { selected_index: number; points: number; question_date: string };
 
 const sheets: Sheet[] = [
   { id:'suap-bilan', category:'SUAP', title:'Bilan circonstanciel', summary:'Structurer les premières informations à l’arrivée sur les lieux.', tag:'Mémo', body:['Sécuriser la zone et rechercher les dangers immédiats.','Identifier le nombre de victimes et les circonstances.','Demander les renforts adaptés si nécessaire.','Transmettre un bilan clair, concis et actualisé.'] },
   { id:'suap-avc', category:'SUAP', title:'Suspicion d’AVC', summary:'Repères de reconnaissance et transmission.', tag:'À connaître', body:['Rechercher une asymétrie faciale.','Évaluer une faiblesse d’un membre.','Évaluer les troubles de la parole.','Noter l’heure de début ou la dernière heure connue sans symptômes.','Appliquer les protocoles et consignes de votre service.'] },
   { id:'incendie-etablissement', category:'INCENDIE', title:'Reconnaissance initiale', summary:'Repères généraux pour organiser une reconnaissance.', tag:'Mémo', body:['Prendre connaissance des informations disponibles.','Repérer les accès, les volumes et les risques apparents.','Rendre compte régulièrement au commandement.','Ne jamais dépasser le cadre de formation, des procédures et des ordres reçus.'] },
   { id:'sr-securisation', category:'SECOURS ROUTIER', title:'Sécurisation d’une intervention', summary:'Points de vigilance généraux autour d’un accident de circulation.', tag:'Terrain', body:['Protéger les intervenants et les victimes selon les consignes opérationnelles.','Identifier les risques liés à la circulation et aux véhicules.','Coordonner les actions avec les services présents.','Adapter le dispositif à l’évolution de la situation.'] },
-  { id:'radio-message', category:'RADIO', title:'Message radio structuré', summary:'Préparer une transmission courte et compréhensible.', tag:'Communication', body:['Qui appelle et à qui ?','Où se trouve l’équipe ?','Que constate-t-elle ?','Quels moyens ou actions sont nécessaires ?','Faire confirmer les informations importantes.'] }
+  { id:'radio-message', category:'DIV', title:'Message radio structuré', summary:'Préparer une transmission courte et compréhensible.', tag:'Communication', body:['Qui appelle et à qui ?','Où se trouve l’équipe ?','Que constate-t-elle ?','Quels moyens ou actions sont nécessaires ?','Faire confirmer les informations importantes.'] }
 ];
 
-const questions = [
-  { q:'Lors d’un bilan, quelle information est particulièrement importante en cas de suspicion d’AVC ?', answers:['La couleur des vêtements','L’heure de début des symptômes ou la dernière heure connue sans symptômes','La marque du téléphone'], correct:1, explain:'La notion de temps est déterminante. Appliquez toujours les protocoles en vigueur dans votre service.' },
-  { q:'Quel est l’objectif d’un message radio structuré ?', answers:['Transmettre une information claire et exploitable','Parler le plus longtemps possible','Éviter de donner sa localisation'], correct:0, explain:'Une transmission concise, organisée et actualisée facilite la coordination.' },
-  { q:'Face à un danger évolutif sur intervention, quelle attitude adopter ?', answers:['Poursuivre sans rendre compte','S’adapter, se mettre en sécurité et rendre compte','Attendre la fin de l’intervention'], correct:1, explain:'La sécurité des intervenants reste une priorité. Respectez la chaîne de commandement et les procédures locales.' }
-];
-
+const quizSets: Record<string, QuizQuestion[]> = {
+  'SUAP': [
+    { id:'suap-1', q:'Lors d’une suspicion d’AVC, quelle information temporelle faut-il rechercher ?', answers:['L’heure du dernier repas','L’heure de début des signes ou la dernière heure connue sans symptôme','L’heure d’arrivée des secours'], correct:1, explain:'La notion de temps est déterminante pour l’évaluation et l’orientation. Appliquez le référentiel et les protocoles en vigueur.' },
+    { id:'suap-2', q:'Quel est l’objectif principal d’un bilan transmis au médecin régulateur ?', answers:['Donner des informations structurées et utiles à la décision','Remplacer l’examen médical','Donner uniquement l’âge de la victime'], correct:0, explain:'Le bilan doit être clair, complet, hiérarchisé et actualisé selon les procédures de votre service.' }
+  ],
+  'INCENDIE': [
+    { id:'inc-1', q:'Lors d’une reconnaissance, quelle priorité reste permanente ?', answers:['La rapidité à tout prix','La sécurité des intervenants et des personnes','La recherche du matériel'], correct:1, explain:'La sécurité doit être réévaluée en continu, dans le respect des ordres et procédures opérationnelles.' },
+    { id:'inc-2', q:'À quoi sert un compte rendu régulier au commandement ?', answers:['À partager l’évolution de la situation et les besoins','À clôturer automatiquement l’intervention','À éviter les communications radio'], correct:0, explain:'Les informations actualisées permettent au commandement d’adapter la réponse opérationnelle.' }
+  ],
+  'SECOURS ROUTIER': [
+    { id:'sr-1', q:'Sur un accident de circulation, quel élément doit être réévalué en continu ?', answers:['La couleur des véhicules','Le risque lié à la circulation et à l’environnement','La marque des téléphones'], correct:1, explain:'Les risques peuvent évoluer. La protection des intervenants et des victimes doit être adaptée en permanence.' },
+    { id:'sr-2', q:'Pourquoi coordonner les actions avec les autres services présents ?', answers:['Pour éviter les actions contradictoires et partager les informations','Pour multiplier les intervenants au même endroit','Pour retarder la prise en charge'], correct:0, explain:'La coordination améliore la sécurité et la cohérence de l’intervention.' }
+  ],
+  'DIV': [
+    { id:'div-1', q:'Quel est le but d’un message radio structuré ?', answers:['Transmettre une information claire et exploitable','Parler le plus longtemps possible','Éviter de préciser sa localisation'], correct:0, explain:'Une transmission concise, organisée et actualisée facilite la coordination.' },
+    { id:'div-2', q:'Que faire si une information opérationnelle importante n’a pas été comprise ?', answers:['Supposer qu’elle a été reçue','Demander une répétition ou une confirmation','Ne rien signaler'], correct:1, explain:'Les informations critiques doivent être confirmées afin de limiter les incompréhensions.' }
+  ],
+  'CHEF D’ÉQUIPE': [
+    { id:'ce-1', q:'Quel rôle est essentiel pour un chef d’équipe ?', answers:['Veiller à la compréhension des missions et à la sécurité de l’équipe','Agir sans rendre compte','Ignorer l’évolution de la situation'], correct:0, explain:'Le chef d’équipe transmet les consignes, contrôle leur compréhension et rend compte selon l’organisation.' },
+    { id:'ce-2', q:'Face à une évolution du risque, quelle attitude adopter ?', answers:['Poursuivre la mission sans changement','Réévaluer, adapter et rendre compte','Attendre la fin de la mission'], correct:1, explain:'L’analyse de situation est continue. Toute adaptation se fait dans le cadre du commandement et des procédures.' }
+  ],
+  'CHEF D’AGRÈS': [
+    { id:'ca-1', q:'Quelle est une responsabilité essentielle du chef d’agrès ?', answers:['Conduire et coordonner l’action de son agrès dans le cadre fixé','Remplacer le COS en toute circonstance','Ne jamais communiquer avec son équipe'], correct:0, explain:'Le chef d’agrès organise l’action de son agrès, veille à la sécurité et rend compte dans la chaîne de commandement.' },
+    { id:'ca-2', q:'Pourquoi réaliser des comptes rendus réguliers ?', answers:['Pour informer le commandement de la situation, des actions et des besoins','Pour éviter toute traçabilité','Uniquement à la fin de l’intervention'], correct:0, explain:'Les comptes rendus permettent le suivi et l’adaptation du dispositif.' }
+  ]
+};
+const categories = ['SUAP','INCENDIE','SECOURS ROUTIER','DIV','CHEF D’ÉQUIPE','CHEF D’AGRÈS'];
 const nav: {label:Page; icon:any}[] = [
   {label:'Accueil',icon:Home},{label:'Fiches',icon:BookOpen},{label:'Outils',icon:Wrench},{label:'Quiz',icon:Target},{label:'Favoris',icon:Bookmark}
 ];
+const nominalLoss: Record<string, {flow:number; loss:number}> = {
+  '45': {flow:250,loss:1.5}, '70': {flow:500,loss:0.55}, '110': {flow:1000,loss:0.28}
+};
+const supabaseUrl = import.meta.env.VITE_SUPABASE_URL as string | undefined;
+const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined;
+const supabase: SupabaseClient | null = supabaseUrl && supabaseAnonKey ? createClient(supabaseUrl, supabaseAnonKey) : null;
+
+function localDateKey() {
+  const d = new Date();
+  return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');
+}
 
 function App() {
   const [page,setPage] = useState<Page>('Accueil');
   const [query,setQuery] = useState('');
   const [category,setCategory] = useState('TOUT');
-  const [favorites,setFavorites] = useState<string[]>(() => JSON.parse(localStorage.getItem('binome-favs') || '[]'));
+  const [favorites,setFavorites] = useState<string[]>([]);
   const [opened,setOpened] = useState<Sheet|null>(null);
+  const [quizCategory,setQuizCategory] = useState<string|null>(null);
   const [quizIndex,setQuizIndex] = useState(0);
-  const [answer,setAnswer] = useState<number|null>(null);
-  const [pulse,setPulse] = useState<number[]>([]);
-  const [started,setStarted] = useState<number|null>(null);
+  const [quizAnswer,setQuizAnswer] = useState<number|null>(null);
+  const [dailyAnswer,setDailyAnswer] = useState<DailyAnswer|null>(null);
+  const [dailySelection,setDailySelection] = useState<number|null>(null);
+  const [user,setUser] = useState<User|null>(null);
+  const [authLoading,setAuthLoading] = useState(true);
+  const [authMode,setAuthMode] = useState<'login'|'signup'>('login');
+  const [email,setEmail] = useState('');
+  const [password,setPassword] = useState('');
+  const [authMessage,setAuthMessage] = useState('');
+  const [authBusy,setAuthBusy] = useState(false);
+  const [intervention,setIntervention] = useState(false);
   const [menuOpen,setMenuOpen] = useState(false);
+  const [pulse,setPulse] = useState<number[]>([]);
+  const [pulseStarted,setPulseStarted] = useState<number|null>(null);
+  const [pulseRunning,setPulseRunning] = useState(false);
+  const [pulseElapsed,setPulseElapsed] = useState(0);
+  const [timerNow,setTimerNow] = useState(Date.now());
+  const [diameter,setDiameter] = useState('45');
+  const [flow,setFlow] = useState('250');
+  const [length,setLength] = useState('40');
+  const [elevation,setElevation] = useState('0');
 
-  const toggleFav = (id:string) => {
-    const next = favorites.includes(id) ? favorites.filter(x=>x!==id) : [...favorites,id];
-    setFavorites(next); localStorage.setItem('binome-favs',JSON.stringify(next));
-  };
+  useEffect(() => {
+    if (!supabase) { setAuthLoading(false); return; }
+    let alive = true;
+    supabase.auth.getSession().then(({data}) => { if (alive) setUser(data.session?.user ?? null); });
+    const {data:{subscription}} = supabase.auth.onAuthStateChange((_event,session) => {
+      setUser(session?.user ?? null);
+    });
+    return () => { alive = false; subscription.unsubscribe(); };
+  }, []);
+
+  useEffect(() => {
+    if (!user || !supabase) { setFavorites([]); setDailyAnswer(null); return; }
+    let alive = true;
+    const loadMemberData = async () => {
+      const today = localDateKey();
+      const [favResult,dailyResult] = await Promise.all([
+        supabase!.from('user_favorites').select('sheet_id').eq('user_id',user.id),
+        supabase!.from('daily_quiz_answers').select('selected_index,points,question_date').eq('user_id',user.id).eq('question_date',today).maybeSingle()
+      ]);
+      if (!alive) return;
+      if (!favResult.error) setFavorites((favResult.data ?? []).map(row=>row.sheet_id));
+      if (!dailyResult.error && dailyResult.data) setDailyAnswer(dailyResult.data as DailyAnswer);
+      else setDailyAnswer(null);
+    };
+    void loadMemberData();
+    return () => { alive = false; };
+  }, [user]);
+
+  useEffect(() => {
+    if (!pulseRunning) return;
+    const id = window.setInterval(() => setTimerNow(Date.now()),100);
+    return () => window.clearInterval(id);
+  }, [pulseRunning]);
+
+  const today = localDateKey();
+  const dailyQuestions = useMemo(() => Object.values(quizSets).flat(),[]);
+  const dailyQuestion = dailyQuestions[today.split('-').join('').split('').reduce((sum,digit)=>sum+Number(digit),0)%dailyQuestions.length];
+  const dailyPoints = dailyAnswer?.points ?? 0;
   const filtered = useMemo(() => sheets.filter(s =>
     (category==='TOUT' || s.category===category) &&
     (page!=='Favoris' || favorites.includes(s.id)) &&
-    `${s.title} ${s.summary} ${s.category}`.toLowerCase().includes(query.toLowerCase())
+    \`\${s.title} \${s.summary} \${s.category}\`.toLowerCase().includes(query.toLowerCase())
   ),[category,query,page,favorites]);
 
-  const go = (p:Page) => { setPage(p); setOpened(null); setMenuOpen(false); setQuery(''); setCategory('TOUT'); };
-  const currentQuestion = questions[quizIndex % questions.length];
-  const bpm = started && pulse.length > 1 ? Math.round((pulse.length-1)*60000/(pulse[pulse.length-1]-pulse[0])) : null;
-  const pulseTap = () => {
-    const now=Date.now();
-    if (started && now-started>15000) { setPulse([now]); setStarted(now); return; }
-    if (!started) setStarted(now);
-    setPulse(prev=>[...prev,now]);
+  const go = (p:Page) => {
+    if ((p==='Quiz' || p==='Favoris') && !user) { setPage('Membre'); setAuthMessage('Connectez-vous pour accéder aux quiz et à vos favoris.'); }
+    else setPage(p);
+    setOpened(null); setMenuOpen(false); setQuery(''); setCategory('TOUT');
+  };
+  const toggleFav = async (id:string) => {
+    if (!user || !supabase) { go('Membre'); return; }
+    if (favorites.includes(id)) {
+      const {error} = await supabase.from('user_favorites').delete().eq('user_id',user.id).eq('sheet_id',id);
+      if (!error) setFavorites(current=>current.filter(x=>x!==id));
+    } else {
+      const {error} = await supabase.from('user_favorites').insert({user_id:user.id,sheet_id:id});
+      if (!error) setFavorites(current=>[...current,id]);
+    }
+  };
+  const submitAuth = async (event:React.FormEvent) => {
+    event.preventDefault();
+    if (!supabase) return;
+    setAuthBusy(true); setAuthMessage('');
+    const result = authMode==='signup'
+      ? await supabase.auth.signUp({email,password})
+      : await supabase.auth.signInWithPassword({email,password});
+    setAuthBusy(false);
+    if (result.error) setAuthMessage(result.error.message);
+    else if (authMode==='signup' && !result.data.session) setAuthMessage('Compte créé. Vérifiez votre boîte mail pour confirmer votre adresse.');
+    else { setUser(result.data.user); setAuthMessage('Connexion réussie.'); }
+  };
+  const signOut = async () => { if (supabase) await supabase.auth.signOut(); setPage('Accueil'); };
+  const saveDailyAnswer = async () => {
+    if (!user || !supabase || dailySelection===null || dailyAnswer) return;
+    const points = 1 + (dailySelection===dailyQuestion.correct ? 1 : 0);
+    const row = {user_id:user.id,question_date:today,question_id:dailyQuestion.id,selected_index:dailySelection,points};
+    const {error} = await supabase.from('daily_quiz_answers').insert(row);
+    if (!error) setDailyAnswer({selected_index:dailySelection,points,question_date:today});
+    else setAuthMessage('Impossible d’enregistrer votre réponse. Réessayez ou contactez-nous si le problème persiste.');
   };
 
-  return <div className="app-shell">
-    <aside className={`sidebar ${menuOpen?'open':''}`}>
-      <div className="brand"><div className="brand-mark"><Shield size={25}/><span>✚</span></div><div><b>BINÔME</b><small>VOTRE ALLIÉ À CHAQUE INTERVENTION</small></div></div>
-      <div className="side-label">ESPACE OPÉRATIONNEL</div>
-      {nav.map(({label,icon:Icon})=><button key={label} className={`nav-item ${page===label?'active':''}`} onClick={()=>go(label)}><Icon size={18}/>{label}<ChevronRight size={15} className="nav-arrow"/></button>)}
-      <div className="sidebar-bottom"><div className="offline"><span className="online-dot"/> Base locale active</div><small>VERSION DE DÉMARRAGE · 0.1.0</small></div>
-    </aside>
+  const pulseTap = () => {
+    const now = Date.now();
+    if (!pulseRunning) {
+      setPulseStarted(now); setPulseElapsed(0); setPulse([now]); setPulseRunning(true);
+    } else setPulse(current=>[...current,now]);
+  };
+  const finishPulse = () => {
+    if (!pulseRunning || pulseStarted===null) return;
+    const elapsed = Date.now()-pulseStarted;
+    setPulseElapsed(elapsed); setTimerNow(Date.now()); setPulseRunning(false);
+  };
+  const resetPulse = () => { setPulse([]); setPulseStarted(null); setPulseRunning(false); setPulseElapsed(0); };
+  const elapsed = pulseRunning && pulseStarted!==null ? timerNow-pulseStarted : pulseElapsed;
+  const bpm = pulse.length>1 && elapsed>0 ? Math.round((pulse.length-1)*60000/(pulse[pulse.length-1]-pulse[0])) : null;
+  const lossBase = nominalLoss[diameter];
+  const flowNumber = Math.max(0,Number(flow)||0);
+  const lengthNumber = Math.max(0,Number(length)||0);
+  const elevationNumber = Number(elevation)||0;
+  const frictionLoss = lossBase.loss*Math.pow(flowNumber/lossBase.flow,2)*(lengthNumber/100);
+  const elevationCorrection = elevationNumber/10;
+  const totalAdditional = frictionLoss+elevationCorrection;
+  const selectedQuiz = quizCategory ? quizSets[quizCategory] : [];
+  const currentQuestion = selectedQuiz[quizIndex % Math.max(1,selectedQuiz.length)];
 
+  if (intervention) return <div className="intervention-shell">
+    <header className="intervention-header"><div className="intervention-brand"><img src={\`\${import.meta.env.BASE_URL}binome-icon.svg\`} alt="BINÔME"/><b>BINÔME</b></div><span>MODE INTERVENTION</span><button onClick={()=>setIntervention(false)}>QUITTER</button></header>
+    <main className="intervention-content"><div className="intervention-intro"><span>ACCÈS RAPIDE</span><h1>De quoi avez-vous besoin ?</h1></div>
+      <button className="intervention-action" onClick={()=>{setIntervention(false);setPage('Fiches');}}><BookOpen/><span><b>Fiches mémo</b><small>Consulter les repères</small></span><ChevronRight/></button>
+      <button className="intervention-action" onClick={()=>{setIntervention(false);setPage('Outils');}}><Wrench/><span><b>Outils</b><small>Pouls et pertes de charge</small></span><ChevronRight/></button>
+      <p className="intervention-warning">Mode simplifié : les fiches restent des aides-mémoires généraux et ne remplacent jamais les protocoles et ordres de votre SDIS.</p>
+    </main>
+  </div>;
+
+  return <div className="app-shell">
+    <aside className={\`sidebar \${menuOpen?'open':''}\`}>
+      <div className="brand"><img className="brand-logo" src={\`\${import.meta.env.BASE_URL}binome-icon.svg\`} alt="Logo BINÔME"/><div><b>BINÔME</b><small>VOTRE ALLIÉ À CHAQUE INTERVENTION</small></div></div>
+      <div className="side-label">ESPACE OPÉRATIONNEL</div>
+      {nav.map(({label,icon:Icon})=><button key={label} className={\`nav-item \${page===label?'active':''}\`} onClick={()=>go(label)}><Icon size={18}/>{label}<ChevronRight size={15} className="nav-arrow"/></button>)}
+      <button className="nav-item member-nav" onClick={()=>go('Membre')}><UserRound size={18}/>{user?'Mon compte':'Espace membre'}<ChevronRight size={15} className="nav-arrow"/></button>
+      <div className="sidebar-bottom"><div className="offline"><span className="online-dot"/> Base locale active</div><small>VERSION 0.3.0</small></div>
+    </aside>
     <main className="main">
       <header className="topbar">
-        <button className="mobile-menu icon-btn" onClick={()=>setMenuOpen(!menuOpen)}><Menu/></button>
-        <div className="crumb">BINÔME <span>/</span> {page.toUpperCase()}</div>
-        <div className="top-actions"><span className="status"><i/> Mode préparation</span><button className="icon-btn" onClick={()=>go('Favoris')} aria-label="Favoris"><Bookmark size={18}/></button></div>
+        <button className="mobile-menu icon-btn" onClick={()=>setMenuOpen(!menuOpen)} aria-label="Ouvrir le menu"><Menu/></button>
+        <div className="crumb"><img src={\`\${import.meta.env.BASE_URL}binome-icon.svg\`} alt=""/> BINÔME <span>/</span> {page.toUpperCase()}</div>
+        <div className="top-actions"><span className="status"><i/> Mode préparation</span><button className="account-btn" onClick={()=>go('Membre')} aria-label="Espace membre">{user?<UserRound size={17}/>:<LogIn size={17}/>}</button></div>
       </header>
-
       {opened ? <section className="content detail-view">
         <button className="back-link" onClick={()=>setOpened(null)}>← Retour aux fiches</button>
-        <div className="detail-head"><div><span className="eyebrow">{opened.category}</span><h1>{opened.title}</h1><p>{opened.summary}</p></div><button className="save-btn" onClick={()=>toggleFav(opened.id)}>{favorites.includes(opened.id)?<BookmarkCheck/>:<Bookmark/>}</button></div>
+        <div className="detail-head"><div><span className="eyebrow">{opened.category}</span><h1>{opened.title}</h1><p>{opened.summary}</p></div>{user&&<button className="save-btn" onClick={()=>void toggleFav(opened.id)}>{favorites.includes(opened.id)?<BookmarkCheck/>:<Bookmark/>}</button>}</div>
         <div className="detail-card"><div className="card-kicker"><ClipboardList size={16}/> POINTS CLÉS</div><ol>{opened.body.map((line,i)=><li key={i}>{line}</li>)}</ol></div>
         <div className="notice"><Info size={18}/><p><b>Information de formation.</b> Cette fiche est un aide-mémoire général. Elle ne remplace ni les référentiels, ni les protocoles, ni les ordres opérationnels de votre SDIS. Faites valider les contenus avant tout usage opérationnel.</p></div>
       </section> : <>
       {page==='Accueil' && <section className="content">
         <div className="hero"><div className="hero-copy"><span className="eyebrow red">L’ESSENTIEL, À PORTÉE DE MAIN</span><h1>Votre binôme<br/><em>vous accompagne.</em></h1><p>Les bons repères, les outils utiles et l’entraînement au même endroit.</p><button className="primary-btn" onClick={()=>go('Fiches')}>Explorer les fiches <ArrowRight size={17}/></button></div><div className="hero-emblem"><div className="emblem-ring"><Shield size={82} strokeWidth={1.2}/><span>✚</span></div><small>PRÉPARER · AGIR · PROGRESSER</small></div><div className="hero-glow"/></div>
+        <div className="intervention-banner"><div><span className="eyebrow red">SUR LE TERRAIN</span><b>Mode Intervention</b><small>Une interface épurée, pensée pour aller à l’essentiel.</small></div><button onClick={()=>setIntervention(true)}>ACTIVER <ArrowRight size={17}/></button></div>
         <div className="section-title"><div><span className="eyebrow">ACCÈS RAPIDE</span><h2>Que recherchez-vous ?</h2></div></div>
         <div className="quick-grid">
           <button className="quick-card" onClick={()=>go('Fiches')}><div className="quick-icon red-bg"><BookOpen/></div><b>Fiches mémo</b><span>Repères par spécialité</span><ArrowRight/></button>
@@ -88,35 +235,46 @@ function App() {
           <button className="quick-card" onClick={()=>go('Quiz')}><div className="quick-icon"><Target/></div><b>Entraînement</b><span>Testez vos connaissances</span><ArrowRight/></button>
         </div>
         <div className="section-title"><div><span className="eyebrow">À DÉCOUVRIR</span><h2>Fiches récentes</h2></div><button className="text-link" onClick={()=>go('Fiches')}>Tout voir <ArrowRight size={15}/></button></div>
-        <div className="sheet-list">{sheets.slice(0,3).map(s=><SheetRow key={s.id} sheet={s} onOpen={setOpened} saved={favorites.includes(s.id)} onSave={toggleFav}/>)}</div>
+        <div className="sheet-list">{sheets.slice(0,3).map(s=><SheetRow key={s.id} sheet={s} onOpen={setOpened} saved={favorites.includes(s.id)} onSave={toggleFav} canSave={!!user}/>)}</div>
       </section>}
-
       {(page==='Fiches'||page==='Favoris') && <section className="content">
         <div className="page-heading"><span className="eyebrow">BASE DE CONNAISSANCES</span><h1>{page==='Favoris'?'Vos favoris':'Fiches mémo'}</h1><p>Retrouvez rapidement les repères classés par domaine.</p></div>
         <div className="search-wrap"><Search size={18}/><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Rechercher une fiche, un thème…"/>{query&&<button onClick={()=>setQuery('')}><X size={16}/></button>}</div>
-        {page==='Fiches'&&<div className="chips">{['TOUT','SUAP','INCENDIE','SECOURS ROUTIER','RADIO'].map(c=><button key={c} className={category===c?'selected':''} onClick={()=>setCategory(c)}>{c}</button>)}</div>}
+        {page==='Fiches'&&<div className="chips">{['TOUT','SUAP','INCENDIE','SECOURS ROUTIER','DIV'].map(c=><button key={c} className={category===c?'selected':''} onClick={()=>setCategory(c)}>{c}</button>)}</div>}
         <div className="result-count">{filtered.length} FICHE{filtered.length>1?'S':''}</div>
-        <div className="sheet-list">{filtered.map(s=><SheetRow key={s.id} sheet={s} onOpen={setOpened} saved={favorites.includes(s.id)} onSave={toggleFav}/>)}
+        <div className="sheet-list">{filtered.map(s=><SheetRow key={s.id} sheet={s} onOpen={setOpened} saved={favorites.includes(s.id)} onSave={toggleFav} canSave={!!user}/>)}
           {filtered.length===0&&<div className="empty"><Bookmark size={26}/><b>Aucun résultat</b><span>Essayez un autre mot-clé ou une autre catégorie.</span></div>}
         </div>
       </section>}
-
       {page==='Outils' && <section className="content">
-        <div className="page-heading"><span className="eyebrow">BOÎTE À OUTILS</span><h1>Outils pratiques</h1><p>Des fonctions simples pour s’entraîner et préparer ses interventions.</p></div>
+        <div className="page-heading"><span className="eyebrow">BOÎTE À OUTILS</span><h1>Outils pratiques</h1><p>Des fonctions simples, rapides et lisibles.</p></div>
         <div className="tool-grid">
-          <div className="tool-card"><div className="tool-title"><div className="quick-icon red-bg"><HeartPulse/></div><div><b>Compteur de pouls</b><span>Appuyez à chaque battement</span></div></div><div className="bpm-display"><strong>{bpm??'—'}</strong><span>BPM estimés</span></div><button className="primary-btn wide" onClick={pulseTap}> <Activity size={18}/> {started?'BATTEMENT':'DÉMARRER'}</button><div className="tool-foot">{pulse.length} appui(s) enregistré(s) <button onClick={()=>{setPulse([]);setStarted(null)}}>Réinitialiser</button></div></div>
+          <div className="tool-card pulse-card"><div className="tool-title"><div className="quick-icon red-bg"><HeartPulse/></div><div><b>Compteur de pouls</b><span>Appuyez à chaque battement</span></div></div><div className="pulse-stats"><div className="bpm-display"><strong>{bpm??'—'}</strong><span>BPM estimés</span></div><div className="stopwatch"><Clock3 size={16}/><strong>{(Math.floor(elapsed/60000)).toString().padStart(2,'0')}:{(Math.floor(elapsed/1000)%60).toString().padStart(2,'0')}.{Math.floor((elapsed%1000)/100)}</strong><small>CHRONO</small></div></div><button className="pulse-tap" onClick={pulseTap} disabled={!pulseRunning&&pulseElapsed>0}><Activity size={21}/>{pulseRunning?'BATTEMENT':pulseElapsed>0?'MESURE TERMINÉE':'DÉMARRER'}</button>{pulseRunning&&<button className="pulse-finish" onClick={finishPulse}>FIN <span>ARRÊTER LE CHRONO</span></button>}<div className="tool-foot"><span>{pulse.length} appui(s) enregistré(s)</span><button onClick={resetPulse}>Réinitialiser</button></div></div>
           <div className="tool-card"><div className="tool-title"><div className="quick-icon"><Gauge/></div><div><b>Convertisseur de temps</b><span>Minutes et secondes</span></div></div><TimeConverter/></div>
-          <div className="tool-card muted-tool"><div className="tool-title"><div className="quick-icon"><Flame/></div><div><b>Calculateur de pertes de charge</b><span>Prévu dans une prochaine version</span></div></div><span className="coming">BIENTÔT DISPONIBLE</span></div>
+          <div className="tool-card loss-card"><div className="tool-title"><div className="quick-icon"><Flame/></div><div><b>Pertes de charge</b><span>Estimation hydraulique des tuyaux</span></div></div>
+            <div className="loss-inputs"><label>Diamètre du tuyau<select value={diameter} onChange={e=>{setDiameter(e.target.value);setFlow(String(nominalLoss[e.target.value].flow));}}><option value="45">Ø 45 mm</option><option value="70">Ø 70 mm</option><option value="110">Ø 110 mm</option></select></label><label>Débit (L/min)<input type="number" min="0" value={flow} onChange={e=>setFlow(e.target.value)}/></label><label>Longueur (m)<input type="number" min="0" value={length} onChange={e=>setLength(e.target.value)}/></label><label>Dénivelé (m) <small>(+ montée / − descente)</small><input type="number" value={elevation} onChange={e=>setElevation(e.target.value)}/></label></div>
+            <div className="loss-results"><div><span>Perte par frottement</span><b>{frictionLoss.toFixed(2)} bar</b></div><div><span>Correction dénivelé</span><b>{elevationCorrection>=0?'+':''}{elevationCorrection.toFixed(2)} bar</b></div><div className="loss-total"><span>À ajouter à la pression de lance</span><strong>{totalAdditional.toFixed(2)} bar</strong></div></div>
+            <p className="loss-note">Repères : Ø45 = 1,50 bar/100 m à 250 L/min ; Ø70 = 0,55 à 500 L/min ; Ø110 = 0,28 à 1 000 L/min. Estimation pédagogique hors pertes des raccords, divisions et accessoires. Vérifiez les données de vos tuyaux et les consignes de votre SDIS.</p>
+          </div>
         </div>
-        <div className="notice"><Info size={18}/><p>Les outils sont des aides au calcul et à l’entraînement. Vérifiez toujours les résultats et appliquez les procédures validées par votre SDIS.</p></div>
+        <div className="notice"><Info size={18}/><p>Les outils sont des aides au calcul et à l’entraînement. Ils ne remplacent pas les consignes opérationnelles ni les données validées par votre SDIS.</p></div>
       </section>}
-
       {page==='Quiz' && <section className="content quiz-content">
-        <div className="page-heading"><span className="eyebrow">ENTRAÎNEMENT</span><h1>Le quiz BINÔME</h1><p>Quelques questions pour entretenir vos connaissances.</p></div>
-        <div className="quiz-card"><div className="quiz-top"><span>QUESTION {(quizIndex%questions.length)+1} / {questions.length}</span><span className="quiz-pill">GÉNÉRAL</span></div><div className="progress"><i style={{width:`${((quizIndex%questions.length)+1)/questions.length*100}%`}}/></div><h2>{currentQuestion.q}</h2><div className="answers">{currentQuestion.answers.map((a,i)=><button key={i} disabled={answer!==null} className={`answer ${answer===i?'chosen':''} ${answer!==null&&i===currentQuestion.correct?'correct':''}`} onClick={()=>setAnswer(i)}><span>{String.fromCharCode(65+i)}</span>{a}{answer!==null&&i===currentQuestion.correct&&<Check size={18}/>}</button>)}</div>
-          {answer!==null&&<div className={`explanation ${answer===currentQuestion.correct?'good':''}`}><b>{answer===currentQuestion.correct?'Bonne réponse':'À revoir'}</b><p>{currentQuestion.explain}</p></div>}
-          <button className="primary-btn wide" disabled={answer===null} onClick={()=>{setQuizIndex(x=>x+1);setAnswer(null)}}>Question suivante <ArrowRight size={17}/></button>
+        <div className="page-heading"><span className="eyebrow">ENTRAÎNEMENT</span><h1>Le quiz BINÔME</h1><p>Une question quotidienne, puis entraînez-vous par spécialité.</p></div>
+        <div className="daily-card"><div className="daily-head"><div><span className="eyebrow red">QUESTION DU JOUR</span><h2>{new Date().toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long'})}</h2></div><div className="daily-points"><strong>{dailyPoints}</strong><span>POINTS AUJOURD’HUI</span></div></div>
+          <span className="quiz-pill">{dailyQuestion.id.split('-')[0].toUpperCase()}</span><h3>{dailyQuestion.q}</h3>
+          <div className="answers">{dailyQuestion.answers.map((a,i)=><button key={i} disabled={!!dailyAnswer} className={\`answer \${dailyAnswer?.selected_index===i?'chosen':''} \${dailyAnswer&&i===dailyQuestion.correct?'correct':''}\`} onClick={()=>setDailySelection(i)}><span>{String.fromCharCode(65+i)}</span>{a}{dailyAnswer&&i===dailyQuestion.correct&&<Check size={18}/>}</button>)}</div>
+          {dailyAnswer ? <div className={\`explanation \${dailyAnswer.points===2?'good':''}\`}><b>{dailyAnswer.points===2?'Bonne réponse · 2 points':'Réponse enregistrée · 1 point'}</b><p>{dailyQuestion.explain}</p></div> : <button className="primary-btn wide" disabled={dailySelection===null} onClick={()=>void saveDailyAnswer()}>Valider ma réponse <ArrowRight size={17}/></button>}
+          <p className="points-rule">Barème : 1 point pour une réponse envoyée + 1 point si elle est correcte. Aucune réponse = 0 point. Une seule tentative par jour.</p>
         </div>
+        <div className="section-title"><div><span className="eyebrow">À VOUS DE JOUER</span><h2>Choisir un quiz</h2></div></div>
+        {!quizCategory ? <div className="category-grid">{categories.map((c,i)=><button className="category-card" key={c} onClick={()=>{setQuizCategory(c);setQuizIndex(0);setQuizAnswer(null);}}><span className="category-number">{String(i+1).padStart(2,'0')}</span><b>{c}</b><small>{quizSets[c].length} questions · entraînement</small><ArrowRight/></button>)}</div> : <div className="quiz-card"><button className="back-link" onClick={()=>{setQuizCategory(null);setQuizAnswer(null);}}>← Tous les quiz</button><div className="quiz-top"><span>{quizCategory}</span><span className="quiz-pill">QUESTION {quizIndex+1}</span></div><h2>{currentQuestion.q}</h2><div className="answers">{currentQuestion.answers.map((a,i)=><button key={i} disabled={quizAnswer!==null} className={\`answer \${quizAnswer===i?'chosen':''} \${quizAnswer!==null&&i===currentQuestion.correct?'correct':''}\`} onClick={()=>setQuizAnswer(i)}><span>{String.fromCharCode(65+i)}</span>{a}{quizAnswer!==null&&i===currentQuestion.correct&&<Check size={18}/>}</button>)}</div>{quizAnswer!==null&&<div className={\`explanation \${quizAnswer===currentQuestion.correct?'good':''}\`}><b>{quizAnswer===currentQuestion.correct?'Bonne réponse':'À revoir'}</b><p>{currentQuestion.explain}</p></div>}<button className="primary-btn wide" disabled={quizAnswer===null} onClick={()=>{setQuizIndex(i=>(i+1)%selectedQuiz.length);setQuizAnswer(null);}}>Question suivante <ArrowRight size={17}/></button></div>}
+        <div className="notice"><Info size={18}/><p>Questions pédagogiques de démonstration. Les contenus seront à compléter et à valider selon les référentiels et pratiques de votre SDIS.</p></div>
+      </section>}
+      {page==='Membre' && <section className="content member-content">
+        <div className="page-heading"><span className="eyebrow">ESPACE PERSONNEL</span><h1>{user?'Bienvenue dans BINÔME':'Espace membre'}</h1><p>Un compte gratuit pour retrouver vos favoris et participer aux quiz.</p></div>
+        {!supabase ? <div className="member-card setup-card"><div className="member-icon"><UserRound/></div><h2>Espace membre en préparation</h2><p>La connexion sécurisée sera activée après la configuration du service de comptes BINÔME. Les quiz et les favoris resteront réservés aux membres connectés.</p><span className="setup-status">CONFIGURATION TECHNIQUE À TERMINER</span></div> : user ? <div className="member-card"><div className="member-icon"><UserRound/></div><h2>Vous êtes connecté</h2><p>{user.email}</p><div className="member-benefits"><span><Check/> Quiz et question du jour</span><span><Check/> Favoris synchronisés</span></div><button className="primary-btn wide" onClick={()=>void signOut()}><LogOut size={17}/> Se déconnecter</button></div> : <form className="member-card auth-form" onSubmit={submitAuth}><div className="member-icon"><UserRound/></div><h2>{authMode==='login'?'Connexion':'Créer un compte'}</h2><p>Accès gratuit à vos quiz et favoris.</p><label>Adresse e-mail<input type="email" required autoComplete="email" value={email} onChange={e=>setEmail(e.target.value)} placeholder="vous@exemple.fr"/></label><label>Mot de passe<input type="password" required minLength={8} autoComplete={authMode==='login'?'current-password':'new-password'} value={password} onChange={e=>setPassword(e.target.value)} placeholder="8 caractères minimum"/></label><button className="primary-btn wide" disabled={authBusy}>{authBusy?'Patientez…':authMode==='login'?'Se connecter':'Créer mon compte'}</button><button type="button" className="text-link auth-switch" onClick={()=>{setAuthMode(authMode==='login'?'signup':'login');setAuthMessage('');}}>{authMode==='login'?'Pas encore de compte ? Créer un compte':'Déjà membre ? Se connecter'}</button>{authMessage&&<p className="auth-message">{authMessage}</p>}</form>}
+        {authMessage&&!supabase&&<p className="auth-message">{authMessage}</p>}
       </section>}
       </>}
       <footer><span>© 2027 BINÔME</span><span>Une base de travail indépendante — non affiliée à un SDIS.</span></footer>
@@ -124,8 +282,8 @@ function App() {
   </div>;
 }
 
-function SheetRow({sheet,onOpen,saved,onSave}:{sheet:Sheet;onOpen:(s:Sheet)=>void;saved:boolean;onSave:(id:string)=>void}) {
-  return <div className="sheet-row"><button className="sheet-main" onClick={()=>onOpen(sheet)}><div className="sheet-icon"><BookOpen size={19}/></div><div className="sheet-info"><span>{sheet.category} · {sheet.tag}</span><b>{sheet.title}</b><small>{sheet.summary}</small></div><ChevronRight size={18}/></button><button className="row-save" onClick={()=>onSave(sheet.id)} aria-label="Ajouter aux favoris">{saved?<BookmarkCheck size={18}/>:<Bookmark size={18}/>}</button></div>;
+function SheetRow({sheet,onOpen,saved,onSave,canSave}:{sheet:Sheet;onOpen:(s:Sheet)=>void;saved:boolean;onSave:(id:string)=>void;canSave:boolean}) {
+  return <div className="sheet-row"><button className="sheet-main" onClick={()=>onOpen(sheet)}><div className="sheet-icon"><BookOpen size={19}/></div><div className="sheet-info"><span>{sheet.category} · {sheet.tag}</span><b>{sheet.title}</b><small>{sheet.summary}</small></div><ChevronRight size={18}/></button>{canSave&&<button className="row-save" onClick={()=>void onSave(sheet.id)} aria-label="Ajouter aux favoris">{saved?<BookmarkCheck size={18}/>:<Bookmark size={18}/>}</button>}</div>;
 }
 function TimeConverter(){
   const [minutes,setMinutes]=useState(''); const [seconds,setSeconds]=useState('');
