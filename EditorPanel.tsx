@@ -8,7 +8,7 @@ type Question = { id:string; category:string; question:string; answers:string[];
 type Member = { id:string; email:string|null; display_name:string|null; role:AppRole; organization_name:string|null; created_at:string };
 type Props = { supabase:SupabaseClient; isAdmin:boolean; currentUserId:string; onContentChanged:()=>Promise<void> };
 const roleLabels:Record<AppRole,string> = {admin:'Admin',editeur:'Éditeur',vip:'VIP',pompier:'Pompier',association:'Association',civil:'Civil'};
-const categories = ['SUAP','INCENDIE','SECOURS ROUTIER','DIV','CHEF D’ÉQUIPE','CHEF D’AGRÈS'];
+const categories = ['SUAP','INCENDIE','FEUX ESPACES NATURELS','SECOURS ROUTIER','INONDATION','ÉLECTRICITÉ','COMMANDEMENT'];
 const emptySheet = ():Sheet => ({id:'',category:'SUAP',kind:'Urgence',title:'',summary:'',body:[],tag:'',source:'',sort_order:0});
 const emptyQuestion = ():Question => ({id:'',category:'SUAP',question:'',answers:['','',''],correct_index:0,explanation:'',sort_order:0});
 
