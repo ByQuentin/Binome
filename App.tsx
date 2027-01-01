@@ -347,6 +347,17 @@ function App() {
     });
     return () => { alive = false; };
   }, [user]);
+  
+  useEffect(() => {
+    if(profile?.role==='civil' && (interventionSection==='fiches-autre'||interventionSection==='commandement')) {
+      setInterventionSection('menu');
+      setInterventionBlock(null);
+      setInterventionSheet(null);
+      setQuery('');
+    }
+    if(profile?.role==='civil' && opened && opened.category!=='SUAP') setOpened(null);
+  },[profile,interventionSection,opened]);
+
 
   useEffect(() => {
     if (!user || !supabase) { setFavorites([]); setDailyAnswer(null); setTotalPoints(0); setLeaderboards({month:[],global:[]}); return; }
