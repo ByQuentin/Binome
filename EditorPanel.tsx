@@ -3,13 +3,13 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { BookOpen, ClipboardList, Users, Plus, Save, Trash2, ArrowLeft, Shield } from 'lucide-react';
 
 type AppRole = 'admin' | 'editeur' | 'vip' | 'pompier' | 'association' | 'civil';
-type Sheet = { id:string; category:string; kind:'Situation'|'Formation'|null; title:string; summary:string; body:string[]; tag:string; source:string|null; sort_order:number };
+type Sheet = { id:string; category:string; kind:'Révision'|'Formation'|'Urgence'|null; title:string; summary:string; body:string[]; tag:string; source:string|null; sort_order:number };
 type Question = { id:string; category:string; question:string; answers:string[]; correct_index:number; explanation:string; sort_order:number };
 type Member = { id:string; email:string|null; display_name:string|null; role:AppRole; organization_name:string|null; created_at:string };
 type Props = { supabase:SupabaseClient; isAdmin:boolean; currentUserId:string; onContentChanged:()=>Promise<void> };
 const roleLabels:Record<AppRole,string> = {admin:'Admin',editeur:'Éditeur',vip:'VIP',pompier:'Pompier',association:'Association',civil:'Civil'};
 const categories = ['SUAP','INCENDIE','SECOURS ROUTIER','DIV','CHEF D’ÉQUIPE','CHEF D’AGRÈS'];
-const emptySheet = ():Sheet => ({id:'',category:'SUAP',kind:'Situation',title:'',summary:'',body:[],tag:'',source:'',sort_order:0});
+const emptySheet = ():Sheet => ({id:'',category:'SUAP',kind:'Urgence',title:'',summary:'',body:[],tag:'',source:'',sort_order:0});
 const emptyQuestion = ():Question => ({id:'',category:'SUAP',question:'',answers:['','',''],correct_index:0,explanation:'',sort_order:0});
 
 export default function EditorPanel({supabase,isAdmin,currentUserId,onContentChanged}:Props) {
@@ -105,7 +105,7 @@ export default function EditorPanel({supabase,isAdmin,currentUserId,onContentCha
       <div className="editor-list-panel"><div className="editor-panel-head"><b>Toutes les fiches</b><button className="editor-add" onClick={()=>{setSelectedSheet(null);setSheetDraft(emptySheet());setError('');setMessage('');}}><Plus size={16}/> Nouvelle</button></div><input className="editor-search" value={search} onChange={e=>setSearch(e.target.value)} placeholder="Rechercher…"/><div className="editor-items">{sheets.filter(s=>(s.title+' '+s.category).toLowerCase().includes(search.toLowerCase())).map(s=><button key={s.id} className={selectedSheet===s.id?'selected':''} onClick={()=>selectSheet(s)}><span><b>{s.title}</b><small>{s.category}{s.kind?' · '+s.kind:''}</small></span><span>›</span></button>)}</div></div>
       <form className="editor-form" onSubmit={saveSheet}><div className="editor-form-head"><div><span className="eyebrow">CONTENU</span><h2>{selectedSheet?'Modifier la fiche':'Créer une fiche'}</h2></div>{selectedSheet&&<button type="button" className="editor-delete" onClick={()=>void deleteSheet(selectedSheet)} disabled={busy}><Trash2 size={16}/></button>}</div>
         <label>Catégorie<input required value={sheetDraft.category} onChange={e=>setSheetDraft({...sheetDraft,category:e.target.value.toUpperCase()})} list="editor-categories"/><datalist id="editor-categories">{categories.map(c=><option key={c} value={c}/>)}</datalist></label>
-        <label>Type de fiche<select value={sheetDraft.kind??''} onChange={e=>setSheetDraft({...sheetDraft,kind:(e.target.value||null) as Sheet['kind']})}><option value="">Fiche classique</option><option value="Situation">Situation</option><option value="Formation">Formation</option></select></label>
+        <label>Type de fiche<select value={sheetDraft.kind??''} onChange={e=>setSheetDraft({...sheetDraft,kind:(e.target.value||null) as Sheet['kind']})}><option value="">Fiche classique</option><option value="Révision">Révision</option><option value="Formation">Formation</option><option value="Urgence">Urgence</option></select></label>
         <label>Titre<input required value={sheetDraft.title} onChange={e=>setSheetDraft({...sheetDraft,title:e.target.value})}/></label>
         <label>Résumé<input value={sheetDraft.summary} onChange={e=>setSheetDraft({...sheetDraft,summary:e.target.value})}/></label>
         <div className="editor-two-cols"><label>Étiquette<input value={sheetDraft.tag} onChange={e=>setSheetDraft({...sheetDraft,tag:e.target.value})}/></label><label>Ordre<input type="number" value={sheetDraft.sort_order} onChange={e=>setSheetDraft({...sheetDraft,sort_order:Number(e.target.value)})}/></label></div>
