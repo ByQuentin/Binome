@@ -1,6 +1,7 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { BookOpen, ClipboardList, Users, Plus, Save, Trash2, Shield, Search, FileText, Tag, Eye, Pencil, Layers, CheckCircle2 } from 'lucide-react';
+import { BookOpen, ClipboardList, Users, Plus, Save, Trash2, Shield, Search, FileText, Tag, Eye, Pencil, Layers, CheckCircle2, Bold, Italic, Heading2, Heading3, List, ListOrdered, Quote } from 'lucide-react';
+import SheetContent from './SheetContent';
 
 type AppRole = 'admin' | 'editeur' | 'vip' | 'pompier' | 'association' | 'civil';
 type Sheet = { id:string; category:string; kind:'Révision'|'Formation'|'Urgence'|null; title:string; summary:string; body:string[]; tag:string; source:string|null; sort_order:number };
@@ -27,6 +28,19 @@ export default function EditorPanel({supabase,isAdmin,currentUserId,onContentCha
   const [search,setSearch] = useState('');
   const [categoryFilter,setCategoryFilter] = useState('Toutes');
   const [previewContent,setPreviewContent] = useState(false);
+  const bodyInputRef = useRef<HTMLTextAreaElement>(null);
+  const insertFormatting = (before:string,after='') => {
+    const input=bodyInputRef.current;
+    if(!input)return;
+    const start=input.selectionStart;
+    const end=input.selectionEnd;
+    const value=sheetDraft.body.join('\\n\\n');
+    const selected=value.slice(start,end);
+    const replacement=before+selected+(selected?after:'');
+    const next=value.slice(0,start)+replacement+value.slice(end);
+    setSheetDraft({...sheetDraft,body:next.split(/\\n\\s*\\n/).map(x=>x.trim()).filter(Boolean)});
+    requestAnimationFrame(()=>{input.focus();const cursor=start+replacement.length;input.setSelectionRange(cursor,cursor);});
+  };
   const [busy,setBusy] = useState(false);
   const [message,setMessage] = useState('');
   const [error,setError] = useState('');
@@ -115,9 +129,18 @@ export default function EditorPanel({supabase,isAdmin,currentUserId,onContentCha
           <p className="editor-auto-sort-note">Les fiches sont classées automatiquement par ordre alphabétique du titre.</p>
         </div>
         <div className="editor-form-section editor-writing-section"><div className="editor-section-title"><span>02</span><div><b>Rédaction de la fiche</b><small>Un véritable espace de rédaction, sans contrainte de longueur de ligne</small></div></div>
-          <div className="editor-writing-toolbar"><span><Pencil size={14}/> ÉDITEUR DE TEXTE</span><button type="button" onClick={()=>setPreviewContent(!previewContent)}><Eye size={14}/>{previewContent?'Reprendre la rédaction':'Aperçu du texte'}</button></div>
-          {previewContent?<div className="editor-writing-preview">{sheetDraft.body.map((part,i)=><p key={i}>{part}</p>)}{!sheetDraft.body.length&&<span>Le contenu de la fiche apparaîtra ici.</span>}</div>:<textarea className="editor-body-input" aria-label="Contenu complet de la fiche" required rows={16} spellCheck value={sheetDraft.body.join('\n\n')} onChange={e=>setSheetDraft({...sheetDraft,body:e.target.value.split(/\n\s*\n/).map(x=>x.trim()).filter(Boolean)})} placeholder="Rédigez votre fiche ici…\n\nSéparez les paragraphes avec une ligne vide. Vous pouvez écrire librement, comme dans un document."/ >}
-          <div className="editor-writing-foot"><span>{sheetDraft.body.join(' ').trim().length} caractères</span><span>{sheetDraft.body.filter(p=>p.trim()).length} paragraphe(s)</span></div>
+          <div className="editor-writing-toolbar"><span><Pencil size={14}/> MISE EN FORME</span><button type="button" onClick={()=>setPreviewContent(!previewContent)}><Eye size={14}/>{previewContent?'Reprendre la rédaction':'Voir le rendu final'}</button></div>
+          {!previewContent&&<div className="editor-format-tools" aria-label="Outils de mise en forme">
+            <button type="button" title="Gras" onClick={()=>insertFormatting('**','**')}><Bold size={16}/></button>
+            <button type="button" title="Italique" onClick={()=>insertFormatting('*','*')}><Italic size={16}/></button><span></span>
+            <button type="button" title="Titre de section" onClick={()=>insertFormatting('## ')}><Heading2 size={16}/></button>
+            <button type="button" title="Sous-titre" onClick={()=>insertFormatting('### ')}><Heading3 size={16}/></button><span></span>
+            <button type="button" title="Liste à puces" onClick={()=>insertFormatting('- ')}><List size={16}/></button>
+            <button type="button" title="Liste numérotée" onClick={()=>insertFormatting('1. ')}><ListOrdered size={16}/></button>
+            <button type="button" title="Encadré À retenir" onClick={()=>insertFormatting('> ')}><Quote size={16}/></button>
+          </div>}
+          {previewContent?<div className="editor-writing-preview"><SheetContent body={sheetDraft.body}/>{!sheetDraft.body.length&&<span>Le rendu de votre fiche apparaîtra ici.</span>}</div>:<textarea ref={bodyInputRef} className="editor-body-input" aria-label="Contenu complet de la fiche" required rows={16} spellCheck value={sheetDraft.body.join('\\n\\n')} onChange={e=>setSheetDraft({...sheetDraft,body:e.target.value.split(/\\n\\s*\\n/).map(x=>x.trim()).filter(Boolean)})} placeholder="Commencez par une courte introduction…\\n\\n## 1. Reconnaissance\\nDécrivez les points essentiels.\\n\\n- Premier repère\\n- Deuxième repère\\n\\n> À retenir : le message essentiel à garder en tête."/ >}
+          <div className="editor-writing-foot"><span>{sheetDraft.body.join(' ').trim().length} caractères</span><span>{sheetDraft.body.filter(p=>p.trim()).length} bloc(s) de contenu</span></div>
         </div>
         <div className="editor-form-section"><div className="editor-section-title"><span>03</span><div><b>Références</b><small>Source documentaire ou référentiel</small></div></div><label>Référence / source<input value={sheetDraft.source??''} onChange={e=>setSheetDraft({...sheetDraft,source:e.target.value})} placeholder="Ex. : RTN PSE — juillet 2026"/></label></div>
         <div className="editor-save-row"><span><CheckCircle2 size={15}/> Les modifications ne sont publiées qu’après enregistrement.</span><button className="primary-btn" disabled={busy}><Save size={16}/> {busy?'Enregistrement…':'Enregistrer la fiche'}</button></div>
