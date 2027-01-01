@@ -174,7 +174,7 @@ function App() {
   const pulseTap = () => {
     const now = Date.now();
     if (!pulseRunning) {
-      setPulseStarted(now); setPulseElapsed(0); setPulse([now]); setPulseRunning(true);
+      setPulseStarted(now); setPulseElapsed(0); setTimerNow(now); setPulse([now]); setPulseRunning(true);
     } else setPulse(current=>[...current,now]);
   };
   const finishPulse = () => {
