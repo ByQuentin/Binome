@@ -684,7 +684,7 @@ function App() {
           <div><span>POUR RESTER PRÊT</span><h2>Fiches à consulter</h2></div>
           <button className="text-link" onClick={()=>go('Fiches')}>Toutes les fiches <ArrowRight size={15}/></button>
         </div>
-        <div className="sheet-list">{sheets.filter(s=>s.kind==='Urgence').slice(0,3).map(s=><SheetRow key={s.id} sheet={s} onOpen={setOpened} saved={favorites.includes(s.id)} onSave={toggleFav} canSave={!!user}/>)}</div>
+        <div className="sheet-list">{sheets.filter(s=>s.kind==='Urgence'&&(profile?.role!=='civil'||s.category==='SUAP')).slice(0,3).map(s=><SheetRow key={s.id} sheet={s} onOpen={setOpened} saved={favorites.includes(s.id)} onSave={toggleFav} canSave={!!user}/>)}</div>
       </section>}
       {(page==='Fiches'||page==='Favoris') && <section className="content fiches-content">
         <div className="page-heading"><span className="eyebrow">BASE DE CONNAISSANCES</span><h1>{page==='Favoris'?'Vos favoris':'Fiches mémo'}</h1><p>Retrouvez rapidement les repères classés par domaine.</p></div>
