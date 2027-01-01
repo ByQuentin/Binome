@@ -4,7 +4,7 @@ import { BookOpen, ClipboardList, Users, Plus, Save, Trash2, Shield, Search, Fil
 import SheetContent from './SheetContent';
 
 type AppRole = 'admin' | 'editeur' | 'vip' | 'pompier' | 'association' | 'civil';
-type Sheet = { id:string; category:string; kind:'Formation'|'Urgence'|null; title:string; summary:string; body:string[]; tag:string; source:string|null; sort_order:number };
+type Sheet = { id:string; category:string; kind:'Révision'|'Formation'|'Urgence'|null; title:string; summary:string; body:string[]; tag:string; source:string|null; sort_order:number };
 type Question = { id:string; category:string; question:string; answers:string[]; correct_index:number; explanation:string; sort_order:number };
 type Member = { id:string; email:string|null; display_name:string|null; role:AppRole; organization_name:string|null; created_at:string };
 type Props = { supabase:SupabaseClient; isAdmin:boolean; currentUserId:string; onContentChanged:()=>Promise<void> };
