@@ -78,7 +78,7 @@ const nav: {label:Page; icon:any}[] = [
 const nominalLoss: Record<string, {flow:number; loss:number}> = {
   '45': {flow:250,loss:1.5}, '70': {flow:500,loss:0.55}, '110': {flow:1000,loss:0.28}
 };
-const APP_VERSION = '0.10.0';
+const APP_VERSION = '0.11.0';
 const supabaseUrl = (import.meta.env.VITE_SUPABASE_URL as string | undefined) || 'https://jmljypcvhxhidmcuecik.supabase.co';
 const supabaseAnonKey = (import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined) || 'sb_publishable_zFNLejwB5eGod9lREqaXlg_uhce60Q_';
 const supabase: SupabaseClient = createClient(supabaseUrl, supabaseAnonKey);
@@ -561,7 +561,7 @@ function App() {
         </div>
         <div className="sheet-list">{sheets.filter(s=>s.kind==='Urgence').slice(0,3).map(s=><SheetRow key={s.id} sheet={s} onOpen={setOpened} saved={favorites.includes(s.id)} onSave={toggleFav} canSave={!!user}/>)}</div>
       </section>}
-      {(page==='Fiches'||page==='Favoris') && <section className="content">
+      {(page==='Fiches'||page==='Favoris') && <section className="content fiches-content">
         <div className="page-heading"><span className="eyebrow">BASE DE CONNAISSANCES</span><h1>{page==='Favoris'?'Vos favoris':'Fiches mémo'}</h1><p>Retrouvez rapidement les repères classés par domaine.</p></div>
         <div className="search-wrap"><Search size={18}/><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Rechercher une fiche, un thème…"/>{query&&<button onClick={()=>setQuery('')}><X size={16}/></button>}</div>
         {page==='Fiches'&&<div className="chips">{sheetCategories.map(c=><button key={c} className={category===c?'selected':''} onClick={()=>setCategory(c)}>{c}</button>)}</div>}
@@ -570,7 +570,7 @@ function App() {
           {filtered.length===0&&<div className="empty"><Bookmark size={26}/><b>Aucun résultat</b><span>Essayez un autre mot-clé ou une autre catégorie.</span></div>}
         </div>
       </section>}
-      {page==='Outils' && <section className="content">
+      {page==='Outils' && <section className="content tools-content">
         <div className="page-heading"><span className="eyebrow">BOÎTE À OUTILS</span><h1>Outils pratiques</h1><p>Des fonctions simples, rapides et lisibles.</p></div>
         <div className="tool-grid">
           <div className="tool-card pulse-card"><div className="tool-title"><div className="quick-icon red-bg"><HeartPulse/></div><div><b>Compteur de pouls</b><span>Appuyez à chaque battement</span></div></div><div className="pulse-stats"><div className="bpm-display"><strong>{bpm??'—'}</strong><span>BPM estimés</span></div><div className="stopwatch"><Clock3 size={16}/><strong>{(Math.floor(elapsed/60000)).toString().padStart(2,'0')}:{(Math.floor(elapsed/1000)%60).toString().padStart(2,'0')}.{Math.floor((elapsed%1000)/100)}</strong><small>CHRONO</small></div></div><button className="pulse-tap" onClick={pulseTap} disabled={!pulseRunning&&pulseElapsed>0}><Activity size={21}/>{pulseRunning?'BATTEMENT':pulseElapsed>0?'MESURE TERMINÉE':'DÉMARRER'}</button>{pulseRunning&&<button className="pulse-finish" onClick={finishPulse}>FIN <span>ARRÊTER LE CHRONO</span></button>}<div className="tool-foot"><span>{pulse.length} appui(s) enregistré(s)</span><button onClick={resetPulse}>Réinitialiser</button></div></div>
