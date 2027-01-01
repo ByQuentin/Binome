@@ -246,7 +246,7 @@ function App() {
   const [elevation,setElevation] = useState('0');
   const [ariBottleVolume,setAriBottleVolume] = useState('6');
   const [ariPressure,setAriPressure] = useState('300');
-  const [ariConsumption,setAriConsumption] = useState('65');
+  const [ariConsumption,setAriConsumption] = useState('100');
   const [floodArea,setFloodArea] = useState('100');
   const [floodDepth,setFloodDepth] = useState('20');
 
@@ -879,7 +879,7 @@ function App() {
               <label>Consommation d’air (L/min)<input type="number" min="0" value={ariConsumption} onChange={e=>setAriConsumption(e.target.value)}/></label>
             </div>
             <div className="ari-results"><div><span>Air théorique total</span><b>{ariUsableAir.toFixed(0)} L</b></div><div className="ari-total"><span>Temps restant (réserve comprise)</span><strong>{ariFlow>0?ariMinutes+" min "+String(ariSeconds).padStart(2,'0')+" s":"—"}</strong></div></div>
-            <p className="ari-note">Calcul : volume bouteille × pression actuelle ÷ consommation. Le temps affiché est réserve comprise. Valeurs initiales : bouteille 6 L, pression 300 bar et consommation 65 L/min. Ce débit n’est pas une valeur garantie : la consommation réelle varie fortement avec l’effort, le stress, la condition physique et les conditions d’intervention. Respectez les alarmes, les consignes de sécurité et les procédures de votre SDIS ; ce calcul ne remplace jamais la gestion opérationnelle de l’autonomie.</p>
+            <p className="ari-note">Calcul : volume bouteille × pression actuelle ÷ consommation. Le temps affiché est réserve comprise. Valeurs initiales : bouteille 6 L, pression 300 bar et consommation 100 L/min. Ce débit n’est pas une valeur garantie : la consommation réelle varie fortement avec l’effort, le stress, la condition physique et les conditions d’intervention. Respectez les alarmes, les consignes de sécurité et les procédures de votre SDIS ; ce calcul ne remplace jamais la gestion opérationnelle de l’autonomie.</p>
           </div>
           <div id="tool-flood" className="tool-card"><div className="tool-title"><div className="quick-icon red-bg"><Wrench/></div><div><b>Volume d’inondation</b><span>Estimation du volume d’eau présent</span></div></div><div className="loss-inputs"><label>Surface concernée (m²)<input type="number" min="0" step="0.1" value={floodArea} onChange={e=>setFloodArea(e.target.value)}/></label><label>Hauteur d’eau moyenne (cm)<input type="number" min="0" step="1" value={floodDepth} onChange={e=>setFloodDepth(e.target.value)}/></label></div><div className="loss-results"><div><span>Volume estimé</span><strong>{floodVolumeM3.toFixed(2)} m³</strong></div><div className="loss-total"><span>Soit environ</span><strong>{Math.round(floodVolumeLitres).toLocaleString('fr-FR')} litres</strong></div></div><p className="loss-note">Calcul : surface au sol × hauteur moyenne d’eau. Pour une zone irrégulière, découpez-la en plusieurs surfaces simples et additionnez les volumes. Résultat indicatif, hors variations de niveau et volumes occupés par les objets.</p></div>
           <div id="tool-loss" className="tool-card loss-card"><div className="tool-title"><div className="quick-icon"><Flame/></div><div><b>Pertes de charge</b><span>Estimation hydraulique des tuyaux</span></div></div>
