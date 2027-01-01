@@ -11,7 +11,7 @@ import SheetContent from './SheetContent';
 import { extendedSheets } from './library';
 
 type Page = 'Accueil' | 'Fiches' | 'Outils' | 'Quiz' | 'Favoris' | 'Membre' | 'Édition';
-type Sheet = { id: string; category: string; title: string; summary: string; body: string[]; tag: string; kind?: 'Formation' | 'Urgence' | null; source?: string | null };
+type Sheet = { id: string; category: string; title: string; summary: string; body: string[]; tag: string; kind?: 'Révision' | 'Formation' | 'Urgence' | null; source?: string | null };
 type QuizQuestion = { id: string; q: string; answers: string[]; correct: number; explain: string };
 type DailyAnswer = { selected_index: number; points: number; question_date: string };
 type AppRole = 'admin' | 'editeur' | 'vip' | 'pompier' | 'association' | 'civil';
