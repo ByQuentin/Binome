@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { BookOpen, ClipboardList, Users, Plus, Save, Trash2, Shield, Search, FileText, Tag, Eye, Pencil, Layers, CheckCircle2, Bold, Italic, Heading2, Heading3, List, ListOrdered, Quote, MinusCircle, UserRound, Mail, CalendarDays, ShieldCheck, Award, Flag } from 'lucide-react';
+import { BookOpen, ClipboardList, Users, Plus, Save, Trash2, Shield, Search, FileText, Tag, Eye, Pencil, Layers, CheckCircle2, Bold, Italic, Heading2, Heading3, List, ListOrdered, Quote, MinusCircle, UserRound, Mail, CalendarDays, ShieldCheck, Award, Flag, ChevronRight } from 'lucide-react';
 import SheetContent from './SheetContent';
 
 type AppRole = 'admin' | 'editeur' | 'vip' | 'pompier' | 'civil';
