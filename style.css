@@ -1043,3 +1043,36 @@ h1,h2,h3,.brand b,.hero h1,.page-heading h1,.detail-head h1{
 @media(max-width:650px){
   .intervention-header-actions>button:last-child{display:none}
 }
+
+
+/* ---- v4 : jetons de couleur propres au mode clair ----
+   Sans ceci, tous les composants ajoutés en v2/v3 (qui utilisent
+   var(--surface), var(--surface-soft)…) restaient sombres même en
+   mode clair, d'où le bloc actif du menu resté noir. */
+[data-theme="light"]{
+  --accent:#c2252e;
+  --accent-hover:#a31f27;
+  --bg:#f5f3ec;
+  --surface:#ffffff;
+  --surface-raised:#f7f5ef;
+  --surface-soft:#efe9de;
+  --line:#e3ddcf;
+  --line-strong:#cfc7b5;
+  --muted:#6e665b;
+  --text:#202833;
+}
+[data-theme="light"] .nav-item.active{color:var(--text)!important}
+[data-theme="light"] .intervention-quit-btn{color:var(--text)!important}
+
+/* ---- v4 : tout le bandeau "Mode intervention" est cliquable ---- */
+.home-intervention-strip{width:100%;text-align:left;cursor:pointer;transition:filter .15s}
+.home-intervention-strip:hover{filter:brightness(1.07)}
+.home-intervention-strip:active{filter:brightness(.97)}
+.home-intervention-cta{
+  margin-left:auto;display:flex;align-items:center;gap:10px;
+  background:#fff!important;color:#8f1620!important;border-radius:var(--radius-s);
+  font-size:12px;font-weight:800;padding:12px 16px;white-space:nowrap;
+}
+@media(max-width:650px){
+  .home-intervention-cta{width:100%;justify-content:center;min-height:48px;margin-left:0;margin-top:4px}
+}

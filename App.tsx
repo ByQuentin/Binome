@@ -535,11 +535,11 @@ function App() {
           </div>
           <div className={`home-connectivity ${isOnline?'online':'offline'}`}><i/>{isOnline?'Connecté':'Hors ligne'}</div>
         </div>
-        <div className="home-intervention-strip">
+        <button type="button" className="home-intervention-strip" onClick={()=>{setInterventionSection('menu');setIntervention(true);}}>
           <div className="home-intervention-icon"><Flame size={19}/></div>
           <div className="home-intervention-copy"><span>MODE INTERVENTION</span><b>Les informations essentielles, sans détour.</b></div>
-          <button onClick={()=>{setInterventionSection('menu');setIntervention(true);}}>Ouvrir <ArrowRight size={16}/></button>
-        </div>
+          <span className="home-intervention-cta">Ouvrir <ArrowRight size={16}/></span>
+        </button>
         <div className="home-section-heading">
           <div><span>VOTRE QUOTIDIEN</span><h2>Accès rapide</h2></div>
         </div>
