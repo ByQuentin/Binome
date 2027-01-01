@@ -665,3 +665,100 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 [data-theme="light"] .home-quick-link:hover .home-quick-copy b{color:#a82d3a}
 [data-theme="light"] .nav-item.active{background:#f1e7df;color:#302c26}
 [data-theme="light"] .nav-item.active:before{background:#c83240}
+
+
+/* BINÔME 0.11.0 — harmonisation des pages métier */
+.fiches-content,.tools-content,.quiz-content,.member-content{max-width:1080px;padding-top:38px}
+.fiches-content .page-heading,.tools-content .page-heading,.quiz-content .page-heading,.member-content .page-heading{margin:0 0 27px}
+.fiches-content .page-heading h1,.tools-content .page-heading h1,.quiz-content .page-heading h1,.member-content .page-heading h1{font-size:clamp(29px,3vw,36px);letter-spacing:-1.25px;margin:10px 0 7px}
+.fiches-content .page-heading p,.tools-content .page-heading p,.quiz-content .page-heading p,.member-content .page-heading p{font-size:13px;color:#a3a9b3;line-height:1.6}
+.fiches-content .search-wrap{height:50px;border-radius:8px;background:#171a20;border-color:#30343c;margin-bottom:17px}
+.fiches-content .search-wrap:focus-within{border-color:#a9434e;box-shadow:0 0 0 2px #a9434e1a}
+.fiches-content .chips{gap:7px;margin-bottom:22px}
+.fiches-content .chips button{border-radius:6px;padding:8px 11px;font-size:9px;letter-spacing:.35px}
+.fiches-content .suap-mode-switch{gap:0;border-top:1px solid #30343c;border-bottom:1px solid #30343c;margin:0 0 22px}
+.fiches-content .suap-mode-switch button{min-height:70px;padding:12px 15px;border:0;border-radius:0;background:transparent;position:relative}
+.fiches-content .suap-mode-switch button+button{border-left:1px solid #30343c}
+.fiches-content .suap-mode-switch button b{font-size:12px}
+.fiches-content .suap-mode-switch button small{font-size:9px}
+.fiches-content .suap-mode-switch button.selected{background:#202127}
+.fiches-content .suap-mode-switch button.selected:after{content:"";position:absolute;left:15px;right:15px;bottom:-1px;height:2px;background:#c83240}
+.fiches-content .suap-mode-switch button.selected.revision:after{background:#9a7ab8}
+.fiches-content .suap-mode-switch button.selected.formation:after{background:#6f94bf}
+.fiches-content .result-count{margin:22px 0 10px;font-size:9px}
+.fiches-content .sheet-list{gap:0;border-top:1px solid #30343c}
+.fiches-content .sheet-row{background:transparent;border:0;border-bottom:1px solid #30343c;border-radius:0;padding:0 5px}
+.fiches-content .sheet-main{padding:12px 0;gap:12px}
+.fiches-content .sheet-icon{width:34px;height:34px;border-radius:7px;background:#22262e;color:#b9c0ca}
+.fiches-content .sheet-info{gap:3px}
+.fiches-content .sheet-info span{font-size:8px;letter-spacing:.85px}
+.fiches-content .sheet-info b{font-size:12px;font-weight:700}
+.fiches-content .sheet-info small{font-size:10px}
+.fiches-content .row-save{padding:10px}
+.tools-content .tool-grid{gap:12px}
+.tools-content .tool-card{background:#191c22;border:1px solid #30343c;border-radius:10px;padding:18px}
+.tools-content .tool-title{gap:11px}
+.tools-content .tool-title b{font-size:12px}
+.tools-content .tool-title span{font-size:9px}
+.tools-content .tool-card .quick-icon{width:35px;height:35px;border-radius:8px}
+.tools-content .pulse-stats{margin:18px 0 13px}
+.tools-content .pulse-tap{min-height:58px;border-radius:7px;font-size:13px}
+.tools-content .ari-results>div,.tools-content .loss-results>div{border-radius:7px}
+.quiz-content .daily-card{max-width:100%;background:#191c22;border:1px solid #30343c;border-left:3px solid #c83240;border-radius:9px;padding:21px}
+.quiz-content .daily-head{margin-bottom:17px}
+.quiz-content .daily-points{min-height:68px;min-width:88px;border-radius:7px}
+.quiz-content .daily-card h3{font-size:17px;line-height:1.5;max-width:760px}
+.quiz-content>.section-title{margin:34px 0 14px}
+.quiz-content .category-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:0;border-top:1px solid #30343c}
+.quiz-content .category-card{min-height:94px;padding:15px 34px 15px 4px;background:transparent;border:0;border-bottom:1px solid #30343c;border-radius:0}
+.quiz-content .category-card:nth-child(odd){margin-right:15px}
+.quiz-content .category-card:nth-child(even){margin-left:15px}
+.quiz-content .category-card:hover{background:transparent;border-color:#a9434e}
+.quiz-content .category-card b{font-size:12px}
+.quiz-content .quiz-card{background:#191c22;border:1px solid #30343c;border-radius:9px;padding:22px}
+.member-content .member-layout{gap:13px}
+.member-content .member-card{background:#191c22;border:1px solid #30343c;border-radius:10px;padding:22px}
+.member-content .member-card h2{font-size:18px;letter-spacing:-.3px}
+.member-content .member-icon{width:40px;height:40px;border-radius:8px;margin-bottom:13px;background:#302126;color:#e65a66}
+.member-content .settings-heading .member-icon{margin:0}
+.member-content .settings-form input,.member-content .settings-form select,.member-content .auth-form input{border-radius:7px;background:#14171d;border-color:#343943}
+.member-content .member-benefits{gap:12px}
+.member-content .profile-role{border-radius:5px}
+.member-content .auth-form{max-width:440px}
+.member-content .settings-divider{background:#30343c}
+@media(max-width:850px){
+ .fiches-content,.tools-content,.quiz-content,.member-content{padding-top:30px}
+ .tools-content .tool-grid{grid-template-columns:1fr}
+ .quiz-content .category-grid{grid-template-columns:1fr}
+ .quiz-content .category-card:nth-child(odd),.quiz-content .category-card:nth-child(even){margin:0}
+ .member-content .member-layout{grid-template-columns:1fr}
+}
+@media(max-width:650px){
+ .fiches-content,.tools-content,.quiz-content,.member-content{padding-top:24px}
+ .fiches-content .page-heading,.tools-content .page-heading,.quiz-content .page-heading,.member-content .page-heading{margin-bottom:21px}
+ .fiches-content .page-heading h1,.tools-content .page-heading h1,.quiz-content .page-heading h1,.member-content .page-heading h1{font-size:29px}
+ .fiches-content .suap-mode-switch button{min-height:64px;padding:10px 9px}
+ .fiches-content .suap-mode-switch button b{font-size:11px}
+ .fiches-content .suap-mode-switch button small{font-size:8px}
+ .fiches-content .suap-mode-switch button.selected:after{left:9px;right:9px}
+ .tools-content .tool-card{padding:15px}
+ .quiz-content .daily-card,.quiz-content .quiz-card{padding:16px}
+ .quiz-content .daily-card h3{font-size:15px}
+ .member-content .member-card{padding:18px}
+}
+[data-theme="light"] .fiches-content .page-heading p,[data-theme="light"] .tools-content .page-heading p,[data-theme="light"] .quiz-content .page-heading p,[data-theme="light"] .member-content .page-heading p{color:#716b61}
+[data-theme="light"] .fiches-content .search-wrap{background:#f8f4ea;border-color:#e4dccb;color:#81796d}
+[data-theme="light"] .fiches-content .search-wrap input{color:#302c26}
+[data-theme="light"] .fiches-content .search-wrap input::placeholder{color:#918779}
+[data-theme="light"] .fiches-content .suap-mode-switch{border-color:#e4dccb}
+[data-theme="light"] .fiches-content .suap-mode-switch button+button{border-color:#e4dccb}
+[data-theme="light"] .fiches-content .suap-mode-switch button{color:#514b42}
+[data-theme="light"] .fiches-content .suap-mode-switch button small{color:#81796d}
+[data-theme="light"] .fiches-content .suap-mode-switch button.selected{background:#f1e9df}
+[data-theme="light"] .fiches-content .sheet-list,[data-theme="light"] .fiches-content .sheet-row{border-color:#e4dccb}
+[data-theme="light"] .fiches-content .sheet-icon{background:#eee8dc;color:#655d52}
+[data-theme="light"] .tools-content .tool-card,[data-theme="light"] .quiz-content .daily-card,[data-theme="light"] .quiz-content .quiz-card,[data-theme="light"] .member-content .member-card{background:#f8f4ea;border-color:#e4dccb}
+[data-theme="light"] .quiz-content .category-grid,[data-theme="light"] .quiz-content .category-card{border-color:#e4dccb}
+[data-theme="light"] .quiz-content .category-card:hover{background:#f3ecdf}
+[data-theme="light"] .member-content .member-icon{background:#f2e3dc;color:#b83240}
+[data-theme="light"] .member-content .settings-form input,[data-theme="light"] .member-content .settings-form select,[data-theme="light"] .member-content .auth-form input{background:#f3eee4;border-color:#ddd4c5;color:#302c26}
