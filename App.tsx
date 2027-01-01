@@ -5,16 +5,17 @@ import {
   Menu, Search, Shield, Target, UserRound, Wrench, X, LockKeyhole, Save
 } from 'lucide-react';
 import { createClient, type SupabaseClient, type User } from '@supabase/supabase-js';
+import EditorPanel from './EditorPanel';
 
-type Page = 'Accueil' | 'Fiches' | 'Outils' | 'Quiz' | 'Favoris' | 'Membre';
-type Sheet = { id: string; category: string; title: string; summary: string; body: string[]; tag: string; kind?: 'Situation' | 'Formation'; source?: string };
+type Page = 'Accueil' | 'Fiches' | 'Outils' | 'Quiz' | 'Favoris' | 'Membre' | 'Édition';
+type Sheet = { id: string; category: string; title: string; summary: string; body: string[]; tag: string; kind?: 'Situation' | 'Formation' | null; source?: string | null };
 type QuizQuestion = { id: string; q: string; answers: string[]; correct: number; explain: string };
 type DailyAnswer = { selected_index: number; points: number; question_date: string };
 type AppRole = 'admin' | 'editeur' | 'vip' | 'pompier' | 'association' | 'civil';
 type MemberProfile = { display_name: string | null; role: AppRole; organization_name: string | null };
 const roleLabels: Record<AppRole, string> = { admin: 'Admin', editeur: 'Éditeur', vip: 'VIP', pompier: 'Pompier', association: 'Association', civil: 'Civil' };
 
-const sheets: Sheet[] = [
+const initialSheets: Sheet[] = [
   { id:'suap-bilan-situation', category:'SUAP', kind:'Situation', title:'Bilan initial', summary:'Les premiers repères à recueillir et transmettre.', tag:'PSE1', source:'RTN PSE — juillet 2026, processus général pour toute intervention.', body:['Sécuriser la zone et rechercher les dangers immédiats. Ne vous exposez pas et signalez tout danger non maîtrisable.','Identifier la nature de l’intervention, le nombre de victimes et les circonstances.','Au contact de la victime, rechercher une plainte et les menaces vitales selon les regards prévus au référentiel.','Traiter sans délai une hémorragie grave ou une obstruction des voies aériennes, dans le cadre de votre formation.','Transmettre un bilan structuré et demander les moyens ou avis nécessaires selon l’organisation de votre service.','Poursuivre les bilans et la surveillance : toute évolution peut modifier les priorités.'] },
   { id:'suap-bilan-formation', category:'SUAP', kind:'Formation', title:'Bilan initial', summary:'Comprendre la logique des regards et la hiérarchisation.', tag:'PSE1', source:'RTN PSE — juillet 2026, chapitre Bilans et logigramme « Pour toute intervention ».', body:['Le bilan s’inscrit dans une démarche progressive et répétée : il ne s’agit pas d’une simple liste de questions, mais d’une recherche hiérarchisée des informations utiles.','Le premier regard porte notamment sur le danger et le contexte : sécurité, nombre de victimes, informations disponibles et besoin de renforts.','Le deuxième regard permet d’identifier la plainte principale et de rechercher en priorité les menaces vitales, notamment l’hémorragie et la liberté des voies aériennes.','Les regards suivants approfondissent l’appréciation de l’état de la victime, les mesures utiles et la recherche d’éléments complémentaires selon le référentiel.','Le bilan doit être transmis de façon claire, concise et actualisée. Les informations importantes sont réévaluées après chaque action et pendant la surveillance.','Les logigrammes aident à visualiser la démarche ; ils ne remplacent pas le texte des références techniques nationales, qui prévaut.'] },
   { id:'suap-hemorragie-situation', category:'SUAP', kind:'Situation', title:'Hémorragie', summary:'Reconnaître le saignement et agir sans délai.', tag:'PSE1', source:'RTN PSE — juillet 2026, LOGI/03 « Arrêter l’hémorragie ».', body:['Protégez-vous du sang et identifiez s’il s’agit d’une hémorragie externe ou extériorisée.','Pour une hémorragie externe, écartez les vêtements afin de localiser le saignement.','Si la compression est possible, commencez par une compression manuelle. Si elle est inefficace, posez un pansement compressif ; si elle est efficace et que vous devez libérer vos mains, posez également un pansement compressif.','Si la compression est impossible, recherchez une zone garrottable : si oui, posez un garrot ; sinon, utilisez une gaze hémostatique (SH) puis un pansement compressif.','Allongez la victime, réchauffez-la et surveillez l’apparition de signes de détresse circulatoire ainsi que l’efficacité du geste.','En cas de reprise du saignement, reprenez la prise en charge. Pour une hémorragie extériorisée, appliquez la conduite spécifique à sa localisation.'] },
@@ -58,14 +59,13 @@ const quizSets: Record<string, QuizQuestion[]> = {
     { id:'ca-2', q:'Pourquoi réaliser des comptes rendus réguliers ?', answers:['Pour informer le commandement de la situation, des actions et des besoins','Pour éviter toute traçabilité','Uniquement à la fin de l’intervention'], correct:0, explain:'Les comptes rendus permettent le suivi et l’adaptation du dispositif.' }
   ]
 };
-const categories = ['SUAP','INCENDIE','SECOURS ROUTIER','DIV','CHEF D’ÉQUIPE','CHEF D’AGRÈS'];
 const nav: {label:Page; icon:any}[] = [
   {label:'Accueil',icon:Home},{label:'Fiches',icon:BookOpen},{label:'Outils',icon:Wrench},{label:'Quiz',icon:Target},{label:'Favoris',icon:Bookmark}
 ];
 const nominalLoss: Record<string, {flow:number; loss:number}> = {
   '45': {flow:250,loss:1.5}, '70': {flow:500,loss:0.55}, '110': {flow:1000,loss:0.28}
 };
-const APP_VERSION = '0.4.0';
+const APP_VERSION = '0.5.0';
 const supabaseUrl = (import.meta.env.VITE_SUPABASE_URL as string | undefined) || 'https://jmljypcvhxhidmcuecik.supabase.co';
 const supabaseAnonKey = (import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined) || 'sb_publishable_zFNLejwB5eGod9lREqaXlg_uhce60Q_';
 const supabase: SupabaseClient = createClient(supabaseUrl, supabaseAnonKey);
@@ -81,6 +81,8 @@ function App() {
   const [category,setCategory] = useState('TOUT');
   const [suapMode,setSuapMode] = useState<'Situation'|'Formation'>('Situation');
   const [favorites,setFavorites] = useState<string[]>([]);
+  const [sheets,setSheets] = useState<Sheet[]>(initialSheets);
+  const [quizSetsState,setQuizSetsState] = useState<Record<string,QuizQuestion[]>>(quizSets);
   const [opened,setOpened] = useState<Sheet|null>(null);
   const [quizCategory,setQuizCategory] = useState<string|null>(null);
   const [quizIndex,setQuizIndex] = useState(0);
@@ -91,10 +93,7 @@ function App() {
   const [user,setUser] = useState<User|null>(null);
   const [profile,setProfile] = useState<MemberProfile|null>(null);
   const [authMode,setAuthMode] = useState<'login'|'signup'>('login');
-  const [signupRole,setSignupRole] = useState<'pompier'|'association'|'civil'>('pompier');
   const [displayName,setDisplayName] = useState('');
-  const [organizationName,setOrganizationName] = useState('');
-  const [profileRole,setProfileRole] = useState<'pompier'|'association'|'civil'>('pompier');
   const [profileName,setProfileName] = useState('');
   const [profileOrganization,setProfileOrganization] = useState('');
   const [newPassword,setNewPassword] = useState('');
@@ -119,10 +118,29 @@ function App() {
   const [flow,setFlow] = useState('250');
   const [length,setLength] = useState('40');
   const [elevation,setElevation] = useState('0');
-  const [ariBottleVolume,setAriBottleVolume] = useState('6.8');
+  const [ariBottleVolume,setAriBottleVolume] = useState('6');
   const [ariPressure,setAriPressure] = useState('300');
-  const [ariReserve,setAriReserve] = useState('50');
-  const [ariConsumption,setAriConsumption] = useState('40');
+  const [ariConsumption,setAriConsumption] = useState('65');
+
+  const refreshContent = async () => {
+    if (!supabase) return;
+    const [sheetResult,quizResult] = await Promise.all([
+      supabase.from('content_sheets').select('*').order('sort_order').order('title'),
+      supabase.from('quiz_questions').select('*').order('sort_order')
+    ]);
+    if (!sheetResult.error && sheetResult.data?.length) {
+      setSheets(sheetResult.data.map((row:any)=>({...row,body:Array.isArray(row.body)?row.body:[]})) as Sheet[]);
+    }
+    if (!quizResult.error && quizResult.data?.length) {
+      const grouped:Record<string,QuizQuestion[]> = {};
+      for (const row of quizResult.data as any[]) {
+        if (!grouped[row.category]) grouped[row.category]=[];
+        grouped[row.category].push({id:row.id,q:row.question,answers:Array.isArray(row.answers)?row.answers:[],correct:Number(row.correct_index),explain:row.explanation??''});
+      }
+      setQuizSetsState(grouped);
+    }
+  };
+  useEffect(()=>{void refreshContent();},[]);
 
   useEffect(() => {
     if (!supabase) return;
@@ -164,7 +182,6 @@ function App() {
       setProfile(nextProfile);
       if (nextProfile) {
         setProfileName(nextProfile.display_name ?? '');
-        setProfileRole(nextProfile.role === 'pompier' || nextProfile.role === 'association' || nextProfile.role === 'civil' ? nextProfile.role : 'civil');
         setProfileOrganization(nextProfile.organization_name ?? '');
       }
     });
@@ -198,12 +215,13 @@ function App() {
   }, [pulseRunning]);
 
   const today = localDateKey();
-  const dailyQuestions = useMemo(() => Object.values(quizSets).flat(),[]);
-  const dailyQuestion = dailyQuestions[Number(today.replaceAll('-',''))%dailyQuestions.length];
+  const categories = Object.keys(quizSetsState);
+  const dailyQuestions = useMemo(() => Object.values(quizSetsState).flat(),[quizSetsState]);
+  const dailyQuestion = dailyQuestions.length ? dailyQuestions[Number(today.replaceAll('-',''))%dailyQuestions.length] : Object.values(quizSets)[0][0];
   const dailyPoints = dailyAnswer?.points ?? 0;
   const filtered = useMemo(() => sheets.filter(s =>
     (category==='TOUT' || s.category===category) &&
-    (page!=='Fiches' || category!=='SUAP' || s.kind===suapMode) &&
+    (page!=='Fiches' || s.category!=='SUAP' || s.kind===suapMode) &&
     (page!=='Favoris' || favorites.includes(s.id)) &&
     `${s.title} ${s.summary} ${s.category}`.toLowerCase().includes(query.toLowerCase())
   ),[category,query,page,favorites,suapMode]);
@@ -228,7 +246,7 @@ function App() {
     if (!supabase) return;
     setAuthBusy(true); setAuthMessage('');
     const result = authMode==='signup'
-      ? await supabase.auth.signUp({email,password,options:{emailRedirectTo:window.location.origin + window.location.pathname,data:{display_name:displayName.trim(),role:signupRole,organization_name:signupRole==='association'?organizationName.trim():null}}})
+      ? await supabase.auth.signUp({email,password,options:{emailRedirectTo:window.location.origin + window.location.pathname,data:{display_name:displayName.trim()}}})
       : await supabase.auth.signInWithPassword({email,password});
     setAuthBusy(false);
     if (result.error) setAuthMessage(result.error.message);
@@ -248,12 +266,9 @@ function App() {
     event.preventDefault();
     if (!user || !supabase || !profile) return;
     setSettingsBusy(true); setSettingsMessage('');
-    const privileged = profile.role==='admin' || profile.role==='editeur' || profile.role==='vip';
-    const nextRole = privileged ? profile.role : profileRole;
     const {data,error} = await supabase.from('profiles').update({
       display_name:profileName.trim() || null,
-      role:nextRole,
-      organization_name:nextRole==='association' ? profileOrganization.trim() || null : null
+      organization_name:profile.role==='association' ? profileOrganization.trim() || null : null
     }).eq('id',user.id).select('display_name,role,organization_name').single();
     setSettingsBusy(false);
     if (error) setSettingsMessage(error.message);
@@ -302,14 +317,13 @@ function App() {
   const totalAdditional = frictionLoss+elevationCorrection;
   const ariVolume = Math.max(0,Number(ariBottleVolume)||0);
   const ariStart = Math.max(0,Number(ariPressure)||0);
-  const ariReservePressure = Math.max(0,Number(ariReserve)||0);
   const ariFlow = Math.max(0,Number(ariConsumption)||0);
-  const ariUsableAir = ariVolume*Math.max(0,ariStart-ariReservePressure);
+  const ariUsableAir = ariVolume*ariStart;
   const ariDuration = ariFlow>0 ? ariUsableAir/ariFlow : 0;
   const ariMinutes = Math.floor(ariDuration);
   const ariSeconds = Math.floor((ariDuration-ariMinutes)*60);
-  const selectedQuiz = quizCategory ? quizSets[quizCategory] : [];
-  const currentQuestion = selectedQuiz[quizIndex % Math.max(1,selectedQuiz.length)];
+  const selectedQuiz = quizCategory ? (quizSetsState[quizCategory] ?? []) : [];
+  const currentQuestion = selectedQuiz[quizIndex % Math.max(1,selectedQuiz.length)] ?? dailyQuestion;
 
   if (intervention) return <div className="intervention-shell">
     <header className="intervention-header"><button className="intervention-brand" onClick={()=>{setIntervention(false);setInterventionSection('menu');setInterventionSheet(null);}} aria-label="Retour à l’accueil"><img src={`${import.meta.env.BASE_URL}binome-icon.svg`} alt=""/><b>BINÔME</b></button><span>MODE INTERVENTION</span><button onClick={()=>{if(interventionSection==='menu'){setIntervention(false);setInterventionSheet(null);}else{setInterventionSection('menu');setInterventionSheet(null);setQuery('');}}}>{interventionSection==='menu'?'QUITTER':'ACCUEIL'}</button></header>
@@ -335,7 +349,8 @@ function App() {
       <div className="side-label">ESPACE OPÉRATIONNEL</div>
       {nav.map(({label,icon:Icon})=><button key={label} className={`nav-item ${page===label?'active':''}`} onClick={()=>go(label)}><Icon size={18}/>{label}<ChevronRight size={15} className="nav-arrow"/></button>)}
       <button className="nav-item member-nav" onClick={()=>go('Membre')}><UserRound size={18}/>{user?'Mon compte':'Espace membre'}<ChevronRight size={15} className="nav-arrow"/></button>
-      <div className="sidebar-bottom"><div className="offline"><span className="online-dot"/> Base locale active</div><small>VERSION 0.4.0</small></div>
+      {(profile?.role==='admin'||profile?.role==='editeur')&&<button className={`nav-item ${page==='Édition'?'active':''}`} onClick={()=>go('Édition')}><Shield size={18}/>Espace édition<ChevronRight size={15} className="nav-arrow"/></button>}
+      <div className="sidebar-bottom"><div className="offline"><span className="online-dot"/> Base locale active</div><small>VERSION 0.5.0</small></div>
     </aside>
     <main className="main">
       <header className="topbar">
@@ -350,6 +365,7 @@ function App() {
         <div className="detail-card"><div className="card-kicker"><ClipboardList size={16}/> {opened.kind==='Situation'?'CONDUITE À TENIR':opened.kind==='Formation'?'COMPRENDRE & APPROFONDIR':'POINTS CLÉS'}</div><ol>{opened.body.map((line,i)=><li key={i}>{line}</li>)}</ol>{opened.source&&<p className="suap-source">Référence : {opened.source}</p>}</div>
         <div className="notice"><Info size={18}/><p><b>Information de formation.</b> Cette fiche est un aide-mémoire général. Elle ne remplace ni les référentiels, ni les protocoles, ni les ordres opérationnels de votre SDIS. Faites valider les contenus avant tout usage opérationnel.</p></div>
       </section> : <>
+      {page==='Édition' && profile && (profile.role==='admin'||profile.role==='editeur') && <EditorPanel supabase={supabase} isAdmin={profile.role==='admin'} currentUserId={user?.id??''} onContentChanged={refreshContent}/>}
       {page==='Accueil' && <section className="content">
         <div className="intervention-banner"><div><span className="eyebrow red">SUR LE TERRAIN</span><b>Mode Intervention</b><small>Une interface épurée, pensée pour aller à l’essentiel.</small></div><button onClick={()=>{setInterventionSection('menu');setIntervention(true);}}>ACTIVER <ArrowRight size={17}/></button></div>
         <div className="hero"><div className="hero-copy"><span className="eyebrow red">L’ESSENTIEL, À PORTÉE DE MAIN</span><h1>Votre binôme<br/><em>vous accompagne.</em></h1><p>Les bons repères, les outils utiles et l’entraînement au même endroit.</p><button className="primary-btn" onClick={()=>go('Fiches')}>Explorer les fiches <ArrowRight size={17}/></button></div><div className="hero-emblem"><div className="emblem-ring"><Shield size={82} strokeWidth={1.2}/><span>✚</span></div><small>PRÉPARER · AGIR · PROGRESSER</small></div><div className="hero-glow"/></div>
@@ -360,7 +376,7 @@ function App() {
           <button className="quick-card" onClick={()=>go('Quiz')}><div className="quick-icon"><Target/></div><b>Entraînement</b><span>Testez vos connaissances</span><ArrowRight/></button>
         </div>
         <div className="section-title"><div><span className="eyebrow">À DÉCOUVRIR</span><h2>Fiches récentes</h2></div><button className="text-link" onClick={()=>go('Fiches')}>Tout voir <ArrowRight size={15}/></button></div>
-        <div className="sheet-list">{sheets.slice(0,3).map(s=><SheetRow key={s.id} sheet={s} onOpen={setOpened} saved={favorites.includes(s.id)} onSave={toggleFav} canSave={!!user}/>)}</div>
+        <div className="sheet-list">{sheets.filter(s=>s.category!=='SUAP'||s.kind==='Situation').slice(0,3).map(s=><SheetRow key={s.id} sheet={s} onOpen={setOpened} saved={favorites.includes(s.id)} onSave={toggleFav} canSave={!!user}/>)}</div>
       </section>}
       {(page==='Fiches'||page==='Favoris') && <section className="content">
         <div className="page-heading"><span className="eyebrow">BASE DE CONNAISSANCES</span><h1>{page==='Favoris'?'Vos favoris':'Fiches mémo'}</h1><p>Retrouvez rapidement les repères classés par domaine.</p></div>
@@ -380,11 +396,11 @@ function App() {
             <div className="ari-inputs">
               <label>Volume bouteille (L)<input type="number" min="0" step="0.1" value={ariBottleVolume} onChange={e=>setAriBottleVolume(e.target.value)}/></label>
               <label>Pression actuelle (bar)<input type="number" min="0" value={ariPressure} onChange={e=>setAriPressure(e.target.value)}/></label>
-              <label>Réserve à conserver (bar)<input type="number" min="0" value={ariReserve} onChange={e=>setAriReserve(e.target.value)}/></label>
+              <label>Réserve fixe (bar)<input type="number" value="50" readOnly disabled/></label>
               <label>Consommation d’air (L/min)<input type="number" min="0" value={ariConsumption} onChange={e=>setAriConsumption(e.target.value)}/></label>
             </div>
-            <div className="ari-results"><div><span>Air utilisable avant réserve</span><b>{ariUsableAir.toFixed(0)} L</b></div><div className="ari-total"><span>Autonomie théorique</span><strong>{ariFlow>0?ariMinutes+" min "+String(ariSeconds).padStart(2,'0')+" s":"—"}</strong></div></div>
-            <p className="ari-note">Calcul : volume bouteille × (pression actuelle − pression de réserve) ÷ consommation. Exemple de calcul : bouteille 6,8 L, 300 bar, réserve 50 bar et consommation de référence 40 L/min d’air libre. Ce débit n’est pas une valeur garantie : la consommation réelle varie fortement avec l’effort, le stress, la condition physique et les conditions d’intervention. Respectez les alarmes, les consignes de sécurité et les procédures de votre SDIS ; ce calcul ne remplace jamais la gestion opérationnelle de l’autonomie.</p>
+            <div className="ari-results"><div><span>Air disponible (réserve comprise)</span><b>{ariUsableAir.toFixed(0)} L</b></div><div className="ari-total"><span>Temps restant (réserve comprise)</span><strong>{ariFlow>0?ariMinutes+" min "+String(ariSeconds).padStart(2,'0')+" s":"—"}</strong></div></div>
+            <p className="ari-note">Calcul : volume bouteille × pression actuelle ÷ consommation. Réserve fixe de 50 bar incluse dans le temps affiché. Valeurs initiales : bouteille 6 L, pression 300 bar et consommation 65 L/min. Ce débit n’est pas une valeur garantie : la consommation réelle varie fortement avec l’effort, le stress, la condition physique et les conditions d’intervention. Respectez les alarmes, les consignes de sécurité et les procédures de votre SDIS ; ce calcul ne remplace jamais la gestion opérationnelle de l’autonomie.</p>
           </div>
           <div className="tool-card loss-card"><div className="tool-title"><div className="quick-icon"><Flame/></div><div><b>Pertes de charge</b><span>Estimation hydraulique des tuyaux</span></div></div>
             <div className="loss-inputs"><label>Diamètre du tuyau<select value={diameter} onChange={e=>{setDiameter(e.target.value);setFlow(String(nominalLoss[e.target.value].flow));}}><option value="45">Ø 45 mm</option><option value="70">Ø 70 mm</option><option value="110">Ø 110 mm</option></select></label><label>Débit (L/min)<input type="number" min="0" value={flow} onChange={e=>setFlow(e.target.value)}/></label><label>Longueur (m)<input type="number" min="0" value={length} onChange={e=>setLength(e.target.value)}/></label><label>Dénivelé (m) <small>(+ montée / − descente)</small><input type="number" value={elevation} onChange={e=>setElevation(e.target.value)}/></label></div>
@@ -421,10 +437,8 @@ function App() {
             <div className="settings-heading"><div className="member-icon"><UserRound/></div><div><h2>Mon profil</h2><p>Modifiez vos informations et votre statut.</p></div></div>
             <form className="settings-form" onSubmit={saveProfile}>
               <label>Nom affiché<input value={profileName} maxLength={80} onChange={e=>setProfileName(e.target.value)} placeholder="Votre nom ou indicatif"/></label>
-              {profile.role==='admin'||profile.role==='editeur'||profile.role==='vip'
-                ? <div className="privileged-role"><Shield size={17}/><span>Statut : <b>{roleLabels[profile.role]}</b><small>Ce statut est attribué par l’administration.</small></span></div>
-                : <label>Mon statut<select value={profileRole} onChange={e=>setProfileRole(e.target.value as 'pompier'|'association'|'civil')}><option value="pompier">Pompier</option><option value="association">Association</option><option value="civil">Civil</option></select></label>}
-              {profileRole==='association'&&profile.role!=='admin'&&profile.role!=='editeur'&&profile.role!=='vip'&&<label>Nom de l’association<input required value={profileOrganization} maxLength={120} onChange={e=>setProfileOrganization(e.target.value)} placeholder="Nom de votre association"/></label>}
+              <div className="privileged-role"><Shield size={17}/><span>Statut : <b>{roleLabels[profile.role]}</b><small>Seul un administrateur peut modifier le statut d’un membre.</small></span></div>
+              {profile.role==='association'&&<label>Nom de l’association<input required value={profileOrganization} maxLength={120} onChange={e=>setProfileOrganization(e.target.value)} placeholder="Nom de votre association"/></label>}
               <button className="primary-btn wide" disabled={settingsBusy}><Save size={16}/> Enregistrer mon profil</button>
             </form>
             <div className="settings-divider"></div>
@@ -438,7 +452,7 @@ function App() {
           </div>}
         </div> : <form className="member-card auth-form" onSubmit={submitAuth}>
           <div className="member-icon"><UserRound/></div><h2>{authMode==='login'?'Connexion':'Créer un compte'}</h2><p>Accès gratuit à vos quiz et favoris.</p>
-          {authMode==='signup'&&<><label>Nom affiché<input type="text" required maxLength={80} autoComplete="name" value={displayName} onChange={e=>setDisplayName(e.target.value)} placeholder="Votre nom ou indicatif"/></label><label>Votre profil<select value={signupRole} onChange={e=>setSignupRole(e.target.value as 'pompier'|'association'|'civil')}><option value="pompier">Pompier</option><option value="association">Association (Croix-Rouge, Protection Civile…)</option><option value="civil">Civil</option></select></label>{signupRole==='association'&&<label>Nom de l’association<input type="text" required maxLength={120} value={organizationName} onChange={e=>setOrganizationName(e.target.value)} placeholder="Nom de votre association"/></label>}</>}
+          {authMode==='signup'&&<label>Nom affiché<input type="text" required maxLength={80} autoComplete="name" value={displayName} onChange={e=>setDisplayName(e.target.value)} placeholder="Votre nom ou indicatif"/></label>}
           <label>Adresse e-mail<input type="email" required autoComplete="email" value={email} onChange={e=>setEmail(e.target.value)} placeholder="vous@exemple.fr"/></label>
           <label>Mot de passe<input type="password" required minLength={8} autoComplete={authMode==='login'?'current-password':'new-password'} value={password} onChange={e=>setPassword(e.target.value)} placeholder="8 caractères minimum"/></label>
           <button className="primary-btn wide" disabled={authBusy}>{authBusy?'Patientez…':authMode==='login'?'Se connecter':'Créer mon compte'}</button>

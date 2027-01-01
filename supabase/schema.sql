@@ -181,3 +181,155 @@ on public.daily_quiz_answers for insert to authenticated
 with check ((select auth.uid()) = user_id);
 
 commit;
+
+
+-- BINÔME 0.5.0 — editor and member management
+begin;
+
+alter table public.profiles add column if not exists email text;
+update public.profiles p set email=u.email from auth.users u where u.id=p.id and p.email is distinct from u.email;
+
+create table if not exists public.content_sheets (
+  id text primary key, category text not null,
+  kind text check (kind is null or kind in ('Situation','Formation')),
+  title text not null, summary text not null default '',
+  body jsonb not null default '[]'::jsonb check (jsonb_typeof(body)='array'),
+  tag text not null default '', source text, sort_order integer not null default 0,
+  updated_at timestamptz not null default now(), updated_by uuid references auth.users(id) on delete set null
+);
+create table if not exists public.quiz_questions (
+  id text primary key, category text not null, question text not null,
+  answers jsonb not null check (jsonb_typeof(answers)='array' and jsonb_array_length(answers)>=2),
+  correct_index smallint not null check (correct_index>=0), explanation text not null default '',
+  sort_order integer not null default 0, updated_at timestamptz not null default now(),
+  updated_by uuid references auth.users(id) on delete set null,
+  constraint quiz_questions_correct_index_valid check (correct_index < jsonb_array_length(answers))
+);
+
+create or replace function private.is_admin()
+returns boolean language sql stable security definer set search_path=''
+as $$ select exists(select 1 from public.profiles p where p.id=(select auth.uid()) and p.role='admin'::public.app_role) $$;
+create or replace function private.is_editor_or_admin()
+returns boolean language sql stable security definer set search_path=''
+as $$ select exists(select 1 from public.profiles p where p.id=(select auth.uid()) and p.role in ('admin'::public.app_role,'editeur'::public.app_role)) $$;
+revoke all on function private.is_admin() from public, anon;
+revoke all on function private.is_editor_or_admin() from public, anon;
+grant usage on schema private to authenticated;
+grant execute on function private.is_admin() to authenticated;
+grant execute on function private.is_editor_or_admin() to authenticated;
+
+alter table public.content_sheets enable row level security;
+alter table public.quiz_questions enable row level security;
+revoke all on table public.content_sheets, public.quiz_questions from public, anon, authenticated;
+grant select on table public.content_sheets, public.quiz_questions to anon, authenticated;
+grant insert, update, delete on table public.content_sheets, public.quiz_questions to authenticated;
+drop policy if exists "Public can read content sheets" on public.content_sheets;
+create policy "Public can read content sheets" on public.content_sheets for select to anon, authenticated using (true);
+drop policy if exists "Editors can insert content sheets" on public.content_sheets;
+create policy "Editors can insert content sheets" on public.content_sheets for insert to authenticated with check ((select private.is_editor_or_admin()));
+drop policy if exists "Editors can update content sheets" on public.content_sheets;
+create policy "Editors can update content sheets" on public.content_sheets for update to authenticated using ((select private.is_editor_or_admin())) with check ((select private.is_editor_or_admin()));
+drop policy if exists "Editors can delete content sheets" on public.content_sheets;
+create policy "Editors can delete content sheets" on public.content_sheets for delete to authenticated using ((select private.is_editor_or_admin()));
+drop policy if exists "Public can read quiz questions" on public.quiz_questions;
+create policy "Public can read quiz questions" on public.quiz_questions for select to anon, authenticated using (true);
+drop policy if exists "Editors can insert quiz questions" on public.quiz_questions;
+create policy "Editors can insert quiz questions" on public.quiz_questions for insert to authenticated with check ((select private.is_editor_or_admin()));
+drop policy if exists "Editors can update quiz questions" on public.quiz_questions;
+create policy "Editors can update quiz questions" on public.quiz_questions for update to authenticated using ((select private.is_editor_or_admin())) with check ((select private.is_editor_or_admin()));
+drop policy if exists "Editors can delete quiz questions" on public.quiz_questions;
+create policy "Editors can delete quiz questions" on public.quiz_questions for delete to authenticated using ((select private.is_editor_or_admin()));
+
+drop policy if exists "Users can read their own profile" on public.profiles;
+create policy "Users can read their own profile" on public.profiles for select to authenticated using ((select auth.uid())=id or (select private.is_editor_or_admin()));
+drop policy if exists "Users can update their own editable profile fields" on public.profiles;
+create policy "Users can update their own editable profile fields" on public.profiles for update to authenticated using ((select auth.uid())=id or (select private.is_editor_or_admin())) with check ((select auth.uid())=id or (select private.is_editor_or_admin()));
+
+create or replace function private.protect_profile_updates()
+returns trigger language plpgsql set search_path=''
+as $$
+begin
+  if auth.uid() is not null then
+    if auth.uid() = old.id then
+      if new.role is distinct from old.role and not (select private.is_admin()) then
+        raise exception 'Only an administrator can change a member status';
+      end if;
+    else
+      if not (select private.is_editor_or_admin()) then
+        raise exception 'Only editors and administrators can manage other members';
+      end if;
+      if new.role is distinct from old.role and not (select private.is_admin()) then
+        raise exception 'Only an administrator can change a member status';
+      end if;
+    end if;
+  end if;
+  if new.role='association' and nullif(btrim(coalesce(new.organization_name,'')),'') is null then
+    raise exception 'Association name is required for the Association profile';
+  end if;
+  if new.role<>'association' then new.organization_name:=null; end if;
+  return new;
+end;
+$$;
+revoke execute on function private.protect_profile_updates() from public, anon, authenticated;
+drop trigger if exists protect_profile_updates on public.profiles;
+create trigger protect_profile_updates before update on public.profiles for each row execute function private.protect_profile_updates();
+
+create or replace function private.handle_new_user_profile()
+returns trigger language plpgsql security definer set search_path=''
+as $$
+declare requested_name text;
+begin
+  requested_name:=coalesce(new.raw_user_meta_data->>'display_name',new.raw_user_meta_data->>'full_name',new.raw_user_meta_data->>'name','');
+  insert into public.profiles(id,email,display_name,role,organization_name)
+  values(new.id,new.email,nullif(left(requested_name,80),''),'civil'::public.app_role,null)
+  on conflict(id) do update set email=excluded.email;
+  return new;
+end;
+$$;
+revoke execute on function private.handle_new_user_profile() from public, anon, authenticated;
+drop trigger if exists on_auth_user_created_create_profile on auth.users;
+create trigger on_auth_user_created_create_profile after insert on auth.users for each row execute function private.handle_new_user_profile();
+
+create or replace function private.sync_profile_email()
+returns trigger language plpgsql security definer set search_path=''
+as $$ begin update public.profiles set email=new.email where id=new.id; return new; end; $$;
+revoke execute on function private.sync_profile_email() from public, anon, authenticated;
+drop trigger if exists on_auth_user_email_updated on auth.users;
+create trigger on_auth_user_email_updated after update of email on auth.users for each row when (old.email is distinct from new.email) execute function private.sync_profile_email();
+
+create index if not exists content_sheets_category_order_idx on public.content_sheets(category,sort_order);
+create index if not exists quiz_questions_category_order_idx on public.quiz_questions(category,sort_order);
+
+insert into public.content_sheets(id,category,kind,title,summary,body,tag,source,sort_order) values
+('suap-bilan-situation','SUAP','Situation','Bilan initial','Les premiers repères à recueillir et transmettre.','["Sécuriser la zone et rechercher les dangers immédiats. Ne vous exposez pas et signalez tout danger non maîtrisable.","Identifier la nature de l’intervention, le nombre de victimes et les circonstances.","Au contact de la victime, rechercher une plainte et les menaces vitales selon les regards prévus au référentiel.","Traiter sans délai une hémorragie grave ou une obstruction des voies aériennes, dans le cadre de votre formation.","Transmettre un bilan structuré et demander les moyens ou avis nécessaires selon l’organisation de votre service.","Poursuivre les bilans et la surveillance : toute évolution peut modifier les priorités."]','PSE1','RTN PSE — juillet 2026, processus général pour toute intervention.',0),
+('suap-bilan-formation','SUAP','Formation','Bilan initial','Comprendre la logique des regards et la hiérarchisation.','["Le bilan s’inscrit dans une démarche progressive et répétée : il ne s’agit pas d’une simple liste de questions, mais d’une recherche hiérarchisée des informations utiles.","Le premier regard porte notamment sur le danger et le contexte : sécurité, nombre de victimes, informations disponibles et besoin de renforts.","Le deuxième regard permet d’identifier la plainte principale et de rechercher en priorité les menaces vitales, notamment l’hémorragie et la liberté des voies aériennes.","Les regards suivants approfondissent l’appréciation de l’état de la victime, les mesures utiles et la recherche d’éléments complémentaires selon le référentiel.","Le bilan doit être transmis de façon claire, concise et actualisée. Les informations importantes sont réévaluées après chaque action et pendant la surveillance.","Les logigrammes aident à visualiser la démarche ; ils ne remplacent pas le texte des références techniques nationales, qui prévaut."]','PSE1','RTN PSE — juillet 2026, chapitre Bilans et logigramme « Pour toute intervention ».',1),
+('suap-hemorragie-situation','SUAP','Situation','Hémorragie','Reconnaître le saignement et agir sans délai.','["Protégez-vous du sang et identifiez s’il s’agit d’une hémorragie externe ou extériorisée.","Pour une hémorragie externe, écartez les vêtements afin de localiser le saignement.","Si la compression est possible, commencez par une compression manuelle. Si elle est inefficace, posez un pansement compressif ; si elle est efficace et que vous devez libérer vos mains, posez également un pansement compressif.","Si la compression est impossible, recherchez une zone garrottable : si oui, posez un garrot ; sinon, utilisez une gaze hémostatique (SH) puis un pansement compressif.","Allongez la victime, réchauffez-la et surveillez l’apparition de signes de détresse circulatoire ainsi que l’efficacité du geste.","En cas de reprise du saignement, reprenez la prise en charge. Pour une hémorragie extériorisée, appliquez la conduite spécifique à sa localisation."]','PSE1','RTN PSE — juillet 2026, LOGI/03 « Arrêter l’hémorragie ».',2),
+('suap-hemorragie-formation','SUAP','Formation','Hémorragie','Comprendre les types de saignement et les moyens d’arrêt.','["Une hémorragie est une perte de sang pouvant entraîner une défaillance circulatoire. La priorité est de limiter rapidement cette perte tout en protégeant le secouriste du contact avec le sang.","Le référentiel distingue les hémorragies externes, visibles à travers une plaie, et les hémorragies extériorisées, dont le sang provient d’un orifice naturel. La conduite à tenir dépend de cette distinction et de la localisation.","Pour une hémorragie externe, le parcours dépend de la possibilité de compression, de son efficacité et de la possibilité de poser un garrot sur la zone concernée.","Le garrot et le méchage avec gaze hémostatique sont des techniques encadrées : connaître les indications, le matériel et la réalisation enseignés dans votre formation. Ne pas improviser une technique.","L’allongement, le réchauffement et la surveillance complètent l’arrêt du saignement. Rechercher une dégradation circulatoire et contrôler l’absence de reprise de l’hémorragie.","Une hémorragie extériorisée nécessite une conduite adaptée à l’orifice concerné ; ne pas transposer automatiquement les gestes d’une hémorragie externe."]','PSE1','RTN PSE — juillet 2026, LOGI/03 et fiches techniques associées.',3),
+('suap-obstruction-situation','SUAP','Situation','Obstruction des voies aériennes','Distinguer toux efficace et obstruction sévère.','["Recherchez une obstruction par corps étranger et appréciez l’efficacité de la toux.","Si la victime tousse efficacement : encouragez-la à tousser, installez-la dans une position adaptée et poursuivez l’intervention en surveillant son état.","Si la toux est inefficace ou absente et que la victime reste consciente : alternez 1 à 5 claques dans le dos et 1 à 5 compressions adaptées à la personne, en réévaluant après chaque séquence.","Les compressions sont abdominales chez l’adulte et l’enfant ; elles sont thoraciques chez le nourrisson et dans les situations particulières prévues par le référentiel (grossesse, obésité, personne alitée ou difficile à mobiliser).","En cas de perte de connaissance : alertez et engagez la réanimation selon le référentiel et votre niveau de formation."]','PSE1','RTN PSE — juillet 2026, LOGI/04 « Libérer les voies aériennes ».',4),
+('suap-obstruction-formation','SUAP','Formation','Obstruction des voies aériennes','Comprendre les signes de gravité et les techniques adaptées.','["L’obstruction des voies aériennes par un corps étranger peut être partielle ou complète. L’efficacité de la toux est un repère essentiel pour orienter la conduite à tenir.","Lorsque la toux est efficace, elle reste le mécanisme à préserver : encourager la victime à tousser et éviter les gestes qui pourraient aggraver l’obstruction.","Lorsque la toux devient inefficace, le référentiel prévoit une alternance de claques dans le dos et de compressions. Le nombre de gestes par séquence et leur alternance doivent être respectés.","La technique de compression varie selon l’âge et la situation : abdominale pour l’adulte et l’enfant ; thoracique pour le nourrisson et certaines situations particulières. Les techniques doivent être maîtrisées en formation pratique.","Une perte de connaissance impose de basculer vers la prise en charge d’une victime inconsciente et la réanimation prévue par le référentiel, avec alerte.","L’obstruction peut aussi être liée à un œdème de Quincke : il s’agit d’une situation distincte, qui nécessite une évaluation de la détresse respiratoire et l’application des conduites et aides médicamenteuses prévues par le référentiel et les habilitations."]','PSE1','RTN PSE — juillet 2026, LOGI/04 et fiches techniques associées.',5),
+('suap-inconscience-situation','SUAP','Situation','Victime inconsciente','Vérifier la respiration et maintenir les voies aériennes libres.','["Vérifiez la sécurité, approchez-vous et appréciez l’état de conscience selon la technique enseignée.","Si la victime ne répond pas, recherchez immédiatement sa respiration et les autres signes prévus par le bilan.","Si elle respire : adaptez la conduite à l’origine. Si l’origine est connue et non traumatique, mettez-la en PLS. Si l’origine est inconnue ou traumatique, maintenez-la allongée, stabilisez le rachis cervical, libérez les voies aériennes par élévation du menton et demandez un avis médical ; suivez ensuite les consignes reçues pour la position.","Si elle ne respire pas normalement ou présente les signes d’un arrêt cardiaque : faites alerter et engagez sans délai la réanimation et le défibrillateur selon le référentiel.","Transmettez les informations utiles et réévaluez régulièrement l’état de la victime."]','PSE1','RTN PSE — juillet 2026, processus général et LOGI/04 à 06.',6),
+('suap-inconscience-formation','SUAP','Formation','Victime inconsciente','Comprendre l’évaluation de la conscience et de la respiration.','["L’inconscience correspond à l’absence de réponse adaptée aux stimulations. Elle expose notamment à une obstruction des voies aériennes par perte du tonus musculaire ou encombrement.","Après avoir vérifié la sécurité, l’évaluation doit rapidement distinguer une victime inconsciente qui respire normalement d’une victime qui ne respire pas normalement. Cette distinction conditionne la suite de la prise en charge.","Chez une victime qui respire, la liberté des voies aériennes doit être assurée par la technique adaptée au contexte et au niveau de formation. Un traumatisme suspecté modifie les gestes à privilégier.","Une respiration absente ou anormale fait suspecter un arrêt cardiaque : la réanimation et l’utilisation du défibrillateur ne doivent pas être retardées.","La surveillance est continue : une victime initialement respirante peut évoluer vers un arrêt cardiaque. Toute modification doit entraîner une réévaluation et une adaptation immédiate de la conduite à tenir."]','PSE1','RTN PSE — juillet 2026, chapitres Bilans, Libérer les voies aériennes et Réanimer.',7),
+('suap-acr-situation','SUAP','Situation','Arrêt cardiaque','Déclencher immédiatement la chaîne de réanimation.','["Confirmez l’absence de respiration normale selon la méthode enseignée et faites alerter immédiatement.","Demandez un défibrillateur dès que possible et faites débuter la réanimation sans délai.","Réalisez la réanimation et utilisez le défibrillateur en suivant ses consignes vocales et le référentiel en vigueur.","Limitez les interruptions et organisez le relais entre intervenants selon votre formation et les consignes du défibrillateur.","Poursuivez jusqu’au relais, à la reprise de signes de vie ou à une consigne différente, en réévaluant selon le référentiel."]','PSE1','RTN PSE — juillet 2026, LOGI/00 « Pour toute intervention » et processus de réanimation.',8),
+('suap-acr-formation','SUAP','Formation','Arrêt cardiaque','Comprendre la reconnaissance et la chaîne de survie.','["L’arrêt cardiaque est une urgence vitale. La reconnaissance repose sur l’évaluation de la conscience et de la respiration ; une respiration absente ou anormale doit conduire à engager la conduite à tenir prévue.","La précocité de l’alerte, de la réanimation cardio-pulmonaire et de la défibrillation est déterminante. Les actions doivent être coordonnées au sein de l’équipe.","La réanimation associe les compressions thoraciques et, selon la formation, les insufflations. Les paramètres techniques doivent être appris et entretenus en formation pratique ; cette fiche ne remplace pas leur apprentissage.","Le défibrillateur analyse le rythme et indique les actions à réaliser. Il faut suivre ses messages, s’assurer que personne ne touche la victime lors des analyses et des chocs, puis reprendre immédiatement la réanimation lorsque l’appareil le demande.","La qualité de la coordination, la limitation des interruptions, l’organisation des relais et la transmission au service receveur font partie intégrante de la prise en charge."]','PSE1','RTN PSE — juillet 2026, chapitre Réanimer la victime.',9),
+('suap-avc-situation','SUAP','Situation','Suspicion d’AVC','Repérer les signes et noter l’heure de début.','["Recherchez les signes neurologiques évocateurs : asymétrie du visage, faiblesse d’un membre, trouble de la parole ou de la compréhension.","Relevez l’heure de début des signes et leur évolution.","Allongez strictement la victime, sur le dos ou sur le côté selon la situation.","Réalisez une glycémie capillaire et évaluez le score AVC selon votre formation et le matériel disponible.","Alertez et transmettez rapidement les signes, les résultats du bilan et les informations temporelles. Surveillez l’évolution et appliquez les consignes reçues."]','PSE2','RTN PSE — juillet 2026, LOGI/12 « Prendre en charge un malaise », complément « AVC ou AIT » (PSE2).',10),
+('suap-avc-formation','SUAP','Formation','Suspicion d’AVC','Comprendre les signes neurologiques et l’importance du temps.','["L’AVC et l’accident ischémique transitoire (AIT) relèvent d’une prise en charge spécifique indiquée dans le référentiel PSE2.","Les signes neurologiques peuvent comprendre une asymétrie faciale, un déficit moteur, des troubles de la parole ou de la compréhension. Ils peuvent être transitoires : leur disparition ne suffit pas à écarter une urgence.","La conduite complémentaire indiquée dans le logigramme est d’allonger strictement la victime (sur le dos ou sur le côté), de réaliser une glycémie capillaire et d’évaluer le score AVC.","Le secouriste décrit les signes, précise leur début et leur évolution, transmet les résultats du bilan et applique les consignes du médecin régulateur et les protocoles de son service."]','PSE2','RTN PSE — juillet 2026, LOGI/12, complément « AVC ou AIT » (PSE2).',11),
+('incendie-etablissement','INCENDIE',null,'Reconnaissance initiale','Repères généraux pour organiser une reconnaissance.','["Prendre connaissance des informations disponibles.","Repérer les accès, les volumes et les risques apparents.","Rendre compte régulièrement au commandement.","Ne jamais dépasser le cadre de formation, des procédures et des ordres reçus."]','Mémo',null,12),
+('sr-securisation','SECOURS ROUTIER',null,'Sécurisation d’une intervention','Points de vigilance généraux autour d’un accident de circulation.','["Protéger les intervenants et les victimes selon les consignes opérationnelles.","Identifier les risques liés à la circulation et aux véhicules.","Coordonner les actions avec les services présents.","Adapter le dispositif à l’évolution de la situation."]','Terrain',null,13),
+('radio-message','DIV',null,'Message radio structuré','Préparer une transmission courte et compréhensible.','["Qui appelle et à qui ?","Où se trouve l’équipe ?","Que constate-t-elle ?","Quels moyens ou actions sont nécessaires ?","Faire confirmer les informations importantes."]','Communication',null,14)
+on conflict(id) do nothing;
+insert into public.quiz_questions(id,category,question,answers,correct_index,explanation,sort_order) values
+('suap-1','SUAP','Lors d’une suspicion d’AVC, quelle information temporelle faut-il rechercher ?','["L’heure du dernier repas","L’heure de début des signes ou la dernière heure connue sans symptôme","L’heure d’arrivée des secours"]',1,'La notion de temps est déterminante pour l’évaluation et l’orientation. Appliquez le référentiel et les protocoles en vigueur.',0),
+('suap-2','SUAP','Quel est l’objectif principal d’un bilan transmis au médecin régulateur ?','["Donner des informations structurées et utiles à la décision","Remplacer l’examen médical","Donner uniquement l’âge de la victime"]',0,'Le bilan doit être clair, complet, hiérarchisé et actualisé selon les procédures de votre service.',1),
+('inc-1','INCENDIE','Lors d’une reconnaissance, quelle priorité reste permanente ?','["La rapidité à tout prix","La sécurité des intervenants et des personnes","La recherche du matériel"]',1,'La sécurité doit être réévaluée en continu, dans le respect des ordres et procédures opérationnelles.',2),
+('inc-2','INCENDIE','À quoi sert un compte rendu régulier au commandement ?','["À partager l’évolution de la situation et les besoins","À clôturer automatiquement l’intervention","À éviter les communications radio"]',0,'Les informations actualisées permettent au commandement d’adapter la réponse opérationnelle.',3),
+('sr-1','SECOURS ROUTIER','Sur un accident de circulation, quel élément doit être réévalué en continu ?','["La couleur des véhicules","Le risque lié à la circulation et à l’environnement","La marque des téléphones"]',1,'Les risques peuvent évoluer. La protection des intervenants et des victimes doit être adaptée en permanence.',4),
+('sr-2','SECOURS ROUTIER','Pourquoi coordonner les actions avec les autres services présents ?','["Pour éviter les actions contradictoires et partager les informations","Pour multiplier les intervenants au même endroit","Pour retarder la prise en charge"]',0,'La coordination améliore la sécurité et la cohérence de l’intervention.',5),
+('div-1','DIV','Quel est le but d’un message radio structuré ?','["Transmettre une information claire et exploitable","Parler le plus longtemps possible","Éviter de préciser sa localisation"]',0,'Une transmission concise, organisée et actualisée facilite la coordination.',6),
+('div-2','DIV','Que faire si une information opérationnelle importante n’a pas été comprise ?','["Supposer qu’elle a été reçue","Demander une répétition ou une confirmation","Ne rien signaler"]',1,'Les informations critiques doivent être confirmées afin de limiter les incompréhensions.',7),
+('ce-1','CHEF D’ÉQUIPE','Quel rôle est essentiel pour un chef d’équipe ?','["Veiller à la compréhension des missions et à la sécurité de l’équipe","Agir sans rendre compte","Ignorer l’évolution de la situation"]',0,'Le chef d’équipe transmet les consignes, contrôle leur compréhension et rend compte selon l’organisation.',8),
+('ce-2','CHEF D’ÉQUIPE','Face à une évolution du risque, quelle attitude adopter ?','["Poursuivre la mission sans changement","Réévaluer, adapter et rendre compte","Attendre la fin de la mission"]',1,'L’analyse de situation est continue. Toute adaptation se fait dans le cadre du commandement et des procédures.',9),
+('ca-1','CHEF D’AGRÈS','Quelle est une responsabilité essentielle du chef d’agrès ?','["Conduire et coordonner l’action de son agrès dans le cadre fixé","Remplacer le COS en toute circonstance","Ne jamais communiquer avec son équipe"]',0,'Le chef d’agrès organise l’action de son agrès, veille à la sécurité et rend compte dans la chaîne de commandement.',10),
+('ca-2','CHEF D’AGRÈS','Pourquoi réaliser des comptes rendus réguliers ?','["Pour informer le commandement de la situation, des actions et des besoins","Pour éviter toute traçabilité","Uniquement à la fin de l’intervention"]',0,'Les comptes rendus permettent le suivi et l’adaptation du dispositif.',11)
+on conflict(id) do nothing;
+update public.quiz_questions set sort_order=case id when 'suap-1' then 0 when 'suap-2' then 1 when 'inc-1' then 2 when 'inc-2' then 3 when 'sr-1' then 4 when 'sr-2' then 5 when 'div-1' then 6 when 'div-2' then 7 when 'ce-1' then 8 when 'ce-2' then 9 when 'ca-1' then 10 when 'ca-2' then 11 else sort_order end;
+commit;
