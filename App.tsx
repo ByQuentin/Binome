@@ -15,6 +15,7 @@ type DailyAnswer = { selected_index: number; points: number; question_date: stri
 type AppRole = 'admin' | 'editeur' | 'vip' | 'pompier' | 'association' | 'civil';
 type MemberProfile = { display_name: string | null; role: AppRole; organization_name: string | null };
 const roleLabels: Record<AppRole, string> = { admin: 'Admin', editeur: 'Éditeur', vip: 'VIP', pompier: 'Pompier', association: 'Association', civil: 'Civil' };
+type BeforeInstallPromptEvent = Event & { prompt: () => Promise<void>; userChoice: Promise<{ outcome: 'accepted' | 'dismissed'; platform: string }> };
 
 const initialSheets: Sheet[] = [
   { id:'suap-bilan-situation', category:'SUAP', kind:'Urgence', title:'Bilan initial', summary:'Les premiers repères à recueillir et transmettre.', tag:'PSE1', source:'RTN PSE — juillet 2026, processus général pour toute intervention.', body:['Sécuriser la zone et rechercher les dangers immédiats. Ne vous exposez pas et signalez tout danger non maîtrisable.','Identifier la nature de l’intervention, le nombre de victimes et les circonstances.','Au contact de la victime, rechercher une plainte et les menaces vitales selon les regards prévus au référentiel.','Traiter sans délai une hémorragie grave ou une obstruction des voies aériennes, dans le cadre de votre formation.','Transmettre un bilan structuré et demander les moyens ou avis nécessaires selon l’organisation de votre service.','Poursuivre les bilans et la surveillance : toute évolution peut modifier les priorités.'] },
@@ -97,6 +98,13 @@ function App() {
     } catch { return 'dark'; }
   });
   const [isOnline,setIsOnline] = useState(() => navigator.onLine);
+  const [installPrompt,setInstallPrompt] = useState<BeforeInstallPromptEvent|null>(null);
+  const [showInstallHelp,setShowInstallHelp] = useState(false);
+  const [installDismissed,setInstallDismissed] = useState(() => {
+    try { return window.localStorage.getItem('binome-install-dismissed') === '1'; } catch { return false; }
+  });
+  const [isInstallableDevice,setIsInstallableDevice] = useState(false);
+  const [isIosDevice,setIsIosDevice] = useState(false);
   const [query,setQuery] = useState('');
   const [category,setCategory] = useState('TOUT');
   const [sheetMode,setSheetMode] = useState<'Révision'|'Formation'|'Urgence'>('Urgence');
@@ -150,8 +158,37 @@ function App() {
   },[theme]);
 
   useEffect(() => {
-    const updateConnection = () => setIsOnline(navigator.onLine);
-    window.addEventListener('online',updateConnection);
+    const ua = navigator.userAgent || '';
+    const ios = /iPad|iPhone|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    const standalone = window.matchMedia('(display-mode: standalone)').matches || (navigator as Navigator & {standalone?: boolean}).standalone === true;
+    const mobile = window.matchMedia('(max-width: 767px)').matches || /Android|iPhone|iPad|iPod/i.test(ua);
+    setIsIosDevice(ios);
+    setIsInstallableDevice(mobile && !standalone);
+    if (standalone) setInstallDismissed(true);
+    const onBeforeInstall = (event: Event) => {
+      event.preventDefault();
+      setInstallPrompt(event as BeforeInstallPromptEvent);
+    };
+    const onInstalled = () => { setInstallPrompt(null); setInstallDismissed(true); setShowInstallHelp(false); };
+    window.addEventListener('beforeinstallprompt',onBeforeInstall);
+    window.addEventListener('appinstalled',onInstalled);
+    return () => { window.removeEventListener('beforeinstallprompt',onBeforeInstall); window.removeEventListener('appinstalled',onInstalled); };
+  },[]);
+
+  const installApp = async () => {
+    if (!installPrompt) { setShowInstallHelp(true); return; }
+    await installPrompt.prompt();
+    const choice = await installPrompt.userChoice;
+    if (choice.outcome === 'accepted') { setInstallPrompt(null); setInstallDismissed(true); }
+  };
+
+  const dismissInstallBanner = () => {
+    setInstallDismissed(true);
+    try { window.localStorage.setItem('binome-install-dismissed','1'); } catch { /* Le bandeau reste masqué pendant cette session. */ }
+  };
+
+  useEffect(() => {
+    const updateConnection = () => setIsOnline(navigator.onLine);    window.addEventListener('online',updateConnection);
     window.addEventListener('offline',updateConnection);
     return () => { window.removeEventListener('online',updateConnection); window.removeEventListener('offline',updateConnection); };
   },[]);
@@ -436,11 +473,17 @@ function App() {
       <div className="sidebar-bottom"><div className={`offline ${isOnline?'is-online':'is-offline'}`}><span className="online-dot"/> {isOnline?'Connexion disponible':'Hors ligne'}</div><small>VERSION {APP_VERSION}</small></div>
     </aside>
     <main className="main">
-      <header className="topbar">
-        <button className="mobile-menu icon-btn" onClick={()=>setMenuOpen(!menuOpen)} aria-label="Ouvrir le menu"><Menu/></button>
+      <header className="topbar">        <button className="mobile-menu icon-btn" onClick={()=>setMenuOpen(!menuOpen)} aria-label="Ouvrir le menu"><Menu/></button>
         <button className="crumb" onClick={()=>go('Accueil')} aria-label="Retour à l’accueil"><img src={`${import.meta.env.BASE_URL}binome-icon.svg`} alt=""/> BINÔME <span>/</span> {page.toUpperCase()}</button>
         <div className="top-actions"><span className={`status ${isOnline?'is-online':'is-offline'}`}><i/> {isOnline?'En ligne':'Hors ligne'}</span><button className="theme-toggle" onClick={()=>setTheme(current=>current==='dark'?'light':'dark')} aria-label={theme==='dark'?'Activer le mode clair':'Activer le mode sombre'} title={theme==='dark'?'Mode clair':'Mode sombre'}>{theme==='dark'?<Sun size={17}/>:<Moon size={17}/>}</button><button className="account-btn" onClick={()=>go('Membre')} aria-label="Espace membre">{user?<UserRound size={17}/>:<LogIn size={17}/>}</button></div>
       </header>
+      {isInstallableDevice && !installDismissed && <aside className="install-banner" role="region" aria-label="Installer BINÔME">
+        <div className="install-app-icon"><img src={`${import.meta.env.BASE_URL}binome-icon.svg`} alt=""/></div>
+        <div className="install-banner-copy"><b>Emportez BINÔME partout</b><span>Installez l’application sur votre téléphone pour un accès direct, même plus simplement depuis l’écran d’accueil.</span>
+          {showInstallHelp && <small>{isIosDevice ? 'Sur iPhone : appuyez sur Partager dans Safari, puis « Sur l’écran d’accueil » et Ajouter.' : 'Dans le menu de votre navigateur, choisissez « Installer l’application » ou « Ajouter à l’écran d’accueil ». '}</small>}
+        </div>
+        <div className="install-banner-actions"><button className="install-cta" onClick={()=>void installApp()}>{installPrompt?'Installer':isIosDevice?'Comment faire':'Installer'}</button><button className="install-dismiss" onClick={dismissInstallBanner} aria-label="Fermer le conseil d’installation"><X size={17}/></button></div>
+      </aside>}
       {opened ? <section className="content detail-view">
         <button className="back-link" onClick={()=>setOpened(null)}>← Retour aux fiches</button>
         <div className="detail-head"><div><span className="eyebrow">{opened.category}</span><h1>{opened.title}</h1><p>{opened.summary}</p></div>{user&&<button className="save-btn" onClick={()=>void toggleFav(opened.id)}>{favorites.includes(opened.id)?<BookmarkCheck/>:<Bookmark/>}</button>}</div>
