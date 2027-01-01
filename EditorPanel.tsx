@@ -138,7 +138,7 @@ export default function EditorPanel({supabase,isAdmin,currentUserId,onContentCha
 
   return <section className="content editor-content">
     <div className="admin-heading"><div><span className="eyebrow red">BINÔME / ADMINISTRATION</span><h1>Centre d’administration</h1><p>Gérez les contenus et les accès de la communauté.</p></div><div className="admin-heading-mark"><Shield size={22}/><span>ZONE PRIVÉE</span></div></div>
-    <div className="admin-overview"><div><span>FICHES</span><b>{sheets.length}</b><small>Contenus publiés</small></div><div><span>QUESTIONS</span><b>{questions.length}</b><small>Quiz disponibles</small></div><div><span>MEMBRES</span><b>{members.length}</b><small>Comptes enregistrés</small></div></div>
+    <div className="admin-overview"><div><span>FICHES</span><b>{sheetGroups.length}</b><small>Sujets disponibles</small></div><div><span>QUESTIONS</span><b>{questions.length}</b><small>Quiz disponibles</small></div><div><span>MEMBRES</span><b>{members.length}</b><small>Comptes enregistrés</small></div></div>
     <div className="editor-tabs">
       <button className={tab==='Fiches'?'active':''} onClick={()=>{setTab('Fiches');setError('');setMessage('');}}><BookOpen size={17}/> Fiches</button>
       <button className={tab==='Quiz'?'active':''} onClick={()=>{setTab('Quiz');setError('');setMessage('');}}><ClipboardList size={17}/> Quiz</button>
