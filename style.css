@@ -402,3 +402,9 @@ html[data-theme="light"],html[data-theme="light"] body{background:#f2f4f7;color:
 [data-theme="light"] .install-help-dialog p{color:#667383}
 [data-theme="light"] .install-help-dialog ol{color:#303b48}
 [data-theme="light"] .install-help-dialog b{color:#202833}
+
+/* iPhone PWA: keep the app content below the system status bar / Dynamic Island. */
+@media (display-mode: standalone) {
+  .main { padding-top: env(safe-area-inset-top, 0px); }
+  .intervention-shell { padding-top: env(safe-area-inset-top, 0px); }
+}
