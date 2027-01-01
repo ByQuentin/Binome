@@ -181,7 +181,7 @@ export default function LegalPages({ page, onNavigate }: { page: LegalPageKey; o
     <div className="legal-sections">
       {current.sections.map((section) => <article className="legal-section" key={section.title}>
         <h2>{section.title}</h2>
-        {section.body.map((paragraph, index) => <p key={index}>{paragraph}</p>)}
+        {section.body.map((paragraph, index) => <p key={index}>{paragraph.includes('introduire une réclamation auprès de la CNIL') ? <>Vous pouvez également introduire une réclamation auprès de la <a href="https://www.cnil.fr" target="_blank" rel="noreferrer">CNIL</a>.</> : paragraph}</p>)}
       </article>)}
     </div>
     <div className="legal-nav">
