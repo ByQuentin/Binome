@@ -14,9 +14,9 @@ type Page = 'Accueil' | 'Fiches' | 'Outils' | 'Quiz' | 'Favoris' | 'Membre' | '�
 type Sheet = { id: string; category: string; title: string; summary: string; body: string[]; tag: string; kind?: 'Révision' | 'Formation' | 'Urgence' | null; source?: string | null };
 type QuizQuestion = { id: string; q: string; answers: string[]; correct: number; explain: string };
 type DailyAnswer = { selected_index: number; points: number; question_date: string };
-type AppRole = 'admin' | 'editeur' | 'vip' | 'pompier' | 'association' | 'civil';
+type AppRole = 'admin' | 'editeur' | 'vip' | 'pompier' | 'civil';
 type MemberProfile = { display_name: string | null; role: AppRole; organization_name: string | null };
-const roleLabels: Record<AppRole, string> = { admin: 'Admin', editeur: 'Éditeur', vip: 'VIP', pompier: 'Pompier', association: 'Association', civil: 'Civil' };
+const roleLabels: Record<AppRole, string> = { admin: 'Admin', editeur: 'Éditeur', vip: 'VIP', pompier: 'Pompier', civil: 'Civil' };
 type LeaderboardEntry = { rank_position:number; display_name:string; points:number; days_played:number };
 type BeforeInstallPromptEvent = Event & { prompt: () => Promise<void>; userChoice: Promise<{ outcome: 'accepted' | 'dismissed'; platform: string }> };
 
@@ -121,7 +121,7 @@ const nav: {label:Page; icon:any}[] = [
 const nominalLoss: Record<string, {flow:number; loss:number}> = {
   '45': {flow:250,loss:1.5}, '70': {flow:500,loss:0.55}, '110': {flow:1000,loss:0.28}
 };
-const APP_VERSION = '0.15.0';
+const APP_VERSION = '0.16.0';
 const supabaseUrl = (import.meta.env.VITE_SUPABASE_URL as string | undefined) || 'https://jmljypcvhxhidmcuecik.supabase.co';
 const supabaseAnonKey = (import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined) || 'sb_publishable_zFNLejwB5eGod9lREqaXlg_uhce60Q_';
 const supabase: SupabaseClient = createClient(supabaseUrl, supabaseAnonKey);
@@ -168,7 +168,6 @@ function App() {
   const [authMode,setAuthMode] = useState<'login'|'signup'>('login');
   const [displayName,setDisplayName] = useState('');
   const [profileName,setProfileName] = useState('');
-  const [profileOrganization,setProfileOrganization] = useState('');
   const [newPassword,setNewPassword] = useState('');
   const [confirmPassword,setConfirmPassword] = useState('');
   const [settingsMessage,setSettingsMessage] = useState('');
@@ -181,7 +180,7 @@ function App() {
   const [interventionSection,setInterventionSection] = useState<'menu'|'fiches-suap'|'fiches-autre'|'commandement'|'tools'>('menu');
   const [interventionSheet,setInterventionSheet] = useState<Sheet|null>(null);
   const [interventionBlock,setInterventionBlock] = useState<string|null>(null);
-  const goInterventionSection = (section: typeof interventionSection) => { setInterventionSection(section); setInterventionBlock(null); setInterventionSheet(null); setQuery(''); };
+  const goInterventionSection = (section: typeof interventionSection) => { if(profile?.role==='civil'&&(section==='fiches-autre'||section==='commandement')) return; setInterventionSection(section); setInterventionBlock(null); setInterventionSheet(null); setQuery(''); };
   const goInterventionMenu = () => { setInterventionSection('menu'); setInterventionBlock(null); setInterventionSheet(null); setQuery(''); };
   const [menuOpen,setMenuOpen] = useState(false);
   const [pulse,setPulse] = useState<number[]>([]);
@@ -344,11 +343,21 @@ function App() {
       setProfile(nextProfile);
       if (nextProfile) {
         setProfileName(nextProfile.display_name ?? '');
-        setProfileOrganization(nextProfile.organization_name ?? '');
       }
     });
     return () => { alive = false; };
   }, [user]);
+  
+  useEffect(() => {
+    if(profile?.role==='civil' && (interventionSection==='fiches-autre'||interventionSection==='commandement')) {
+      setInterventionSection('menu');
+      setInterventionBlock(null);
+      setInterventionSheet(null);
+      setQuery('');
+    }
+    if(profile?.role==='civil' && opened && opened.category!=='SUAP') setOpened(null);
+  },[profile,interventionSection,opened]);
+
 
   useEffect(() => {
     if (!user || !supabase) { setFavorites([]); setDailyAnswer(null); setTotalPoints(0); setLeaderboards({month:[],global:[]}); return; }
@@ -358,7 +367,7 @@ function App() {
       const [favResult,dailyResult,scoreResult,monthBoardResult,globalBoardResult] = await Promise.all([
         supabase!.from('user_favorites').select('sheet_id').eq('user_id',user.id),
         supabase!.from('daily_quiz_answers').select('selected_index,points,question_date').eq('user_id',user.id).eq('question_date',today).maybeSingle(),
-        supabase!.from('daily_quiz_answers').select('points').eq('user_id',user.id),
+        supabase!.rpc('get_quiz_points',{p_user_id:user.id}),
         supabase!.rpc('get_quiz_leaderboard',{p_period:'month'}),
         supabase!.rpc('get_quiz_leaderboard',{p_period:'global'})
       ]);
@@ -366,7 +375,7 @@ function App() {
       if (!favResult.error) setFavorites((favResult.data ?? []).map(row=>row.sheet_id));
       if (!dailyResult.error && dailyResult.data) setDailyAnswer(dailyResult.data as DailyAnswer);
       else setDailyAnswer(null);
-      if (!scoreResult.error) setTotalPoints((scoreResult.data ?? []).reduce((sum,row)=>sum+Number(row.points||0),0));
+      if (!scoreResult.error) setTotalPoints(Number(scoreResult.data??0));
       setLeaderboards({month:monthBoardResult.error?[]:(monthBoardResult.data??[]) as LeaderboardEntry[],global:globalBoardResult.error?[]:(globalBoardResult.data??[]) as LeaderboardEntry[]});
     };
     void loadMemberData();
@@ -381,18 +390,19 @@ function App() {
 
   const today = localDateKey();
   const categories = Object.keys(quizSetsState);
-  const sheetCategories = useMemo(() => ['TOUT', ...Array.from(new Set(sheets.map(s=>s.category))).sort((a,b)=>a.localeCompare(b,'fr'))],[sheets]);
+  const sheetCategories = useMemo(() => ['TOUT', ...Array.from(new Set(sheets.filter(s=>profile?.role!=='civil'||s.category==='SUAP').map(s=>s.category))).sort((a,b)=>a.localeCompare(b,'fr'))],[sheets,profile]);
   const dailyQuestions = useMemo(() => Object.values(quizSetsState).flat(),[quizSetsState]);
   const todayParts = today.split('-').map(Number);
   const dayNumber = Math.floor(Date.UTC(todayParts[0],todayParts[1]-1,todayParts[2])/86400000);
   const dailyQuestion = dailyQuestions.length ? dailyQuestions[((dayNumber%dailyQuestions.length)+dailyQuestions.length)%dailyQuestions.length] : Object.values(quizSets)[0][0];
   const dailyPoints = dailyAnswer?.points ?? 0;
   const filtered = useMemo(() => sheets.filter(s =>
+    (profile?.role!=='civil' || s.category==='SUAP') &&
     (category==='TOUT' || s.category===category) &&
     (page!=='Fiches' || s.kind===sheetMode) &&
     (page!=='Favoris' || favorites.includes(s.id)) &&
     `${s.title} ${s.summary} ${s.category}`.toLowerCase().includes(query.toLowerCase())
-  ).sort((a,b)=>a.title.localeCompare(b.title,'fr')),[sheets,category,query,page,favorites,sheetMode]);
+  ).sort((a,b)=>a.title.localeCompare(b.title,'fr')),[sheets,category,query,page,favorites,sheetMode,profile]);
 
   const switchOpenedMode = (mode:'Formation'|'Urgence') => {
     if (!opened || opened.kind===mode) return;
@@ -466,7 +476,7 @@ function App() {
     setSettingsBusy(true); setSettingsMessage('');
     const {data,error} = await supabase.from('profiles').update({
       display_name:profileName.trim() || null,
-      organization_name:profile.role==='association' ? profileOrganization.trim() || null : null
+      organization_name:null
     }).eq('id',user.id).select('display_name,role,organization_name').single();
     setSettingsBusy(false);
     if (error) setSettingsMessage(error.message);
@@ -553,8 +563,8 @@ function App() {
     <main className="intervention-content">
       {interventionSection==='menu'&&<><div className="intervention-intro"><span>ACCÈS RAPIDE</span><h1>De quoi avez-vous besoin ?</h1></div>
         <button className="intervention-action intervention-action-suap" onClick={()=>goInterventionSection('fiches-suap')}><HeartPulse/><span><b>Fiche mémo SUAP</b><small>Bilans, gestes et conduites à tenir secours à personne</small></span><ChevronRight/></button>
-        <button className="intervention-action intervention-action-autre" onClick={()=>goInterventionSection('fiches-autre')}><Flame/><span><b>Fiche mémo autre</b><small>Incendie, secours routier, feux d’espaces naturels et interventions diverses (animaux, inondations, bâchages…)</small></span><ChevronRight/></button>
-        <button className="intervention-action intervention-action-commandement" onClick={()=>goInterventionSection('commandement')}><Radio/><span><b>Commandement</b><small>Procédures radio, de commandement et fiches mémo</small></span><ChevronRight/></button>
+        {profile?.role!=='civil'&&<><button className="intervention-action intervention-action-autre" onClick={()=>goInterventionSection('fiches-autre')}><Flame/><span><b>Fiche mémo autre</b><small>Incendie, secours routier, feux d’espaces naturels et interventions diverses (animaux, inondations, bâchages…)</small></span><ChevronRight/></button>
+        <button className="intervention-action intervention-action-commandement" onClick={()=>goInterventionSection('commandement')}><Radio/><span><b>Commandement</b><small>Procédures radio, de commandement et fiches mémo</small></span><ChevronRight/></button></>}
         <button className="intervention-action intervention-action-tools" onClick={()=>goInterventionSection('tools')}><Wrench/><span><b>Outils</b><small>Pouls et pertes de charge</small></span><ChevronRight/></button>
         <p className="intervention-warning">Mode simplifié : les fiches restent des aides-mémoires généraux et ne remplacent jamais les protocoles et ordres de votre SDIS.</p>
       </>}
@@ -674,7 +684,7 @@ function App() {
           <div><span>POUR RESTER PRÊT</span><h2>Fiches à consulter</h2></div>
           <button className="text-link" onClick={()=>go('Fiches')}>Toutes les fiches <ArrowRight size={15}/></button>
         </div>
-        <div className="sheet-list">{sheets.filter(s=>s.kind==='Urgence').slice(0,3).map(s=><SheetRow key={s.id} sheet={s} onOpen={setOpened} saved={favorites.includes(s.id)} onSave={toggleFav} canSave={!!user}/>)}</div>
+        <div className="sheet-list">{sheets.filter(s=>s.kind==='Urgence'&&(profile?.role!=='civil'||s.category==='SUAP')).slice(0,3).map(s=><SheetRow key={s.id} sheet={s} onOpen={setOpened} saved={favorites.includes(s.id)} onSave={toggleFav} canSave={!!user}/>)}</div>
       </section>}
       {(page==='Fiches'||page==='Favoris') && <section className="content fiches-content">
         <div className="page-heading"><span className="eyebrow">BASE DE CONNAISSANCES</span><h1>{page==='Favoris'?'Vos favoris':'Fiches mémo'}</h1><p>Retrouvez rapidement les repères classés par domaine.</p></div>
@@ -739,7 +749,7 @@ function App() {
             <div className="member-icon"><UserRound/></div>
             <h2>{profile?.display_name ? `Bienvenue, ${profile.display_name}` : 'Vous êtes connecté'}</h2>
             <p>{user.email}</p>
-            {profile&&<div className="profile-summary"><span className="profile-role">{roleLabels[profile.role]}</span>{profile.organization_name&&<span>{profile.organization_name}</span>}</div>}
+            {profile&&<div className="profile-summary"><span className="profile-role">{roleLabels[profile.role]}</span></div>}
             <div className="member-benefits"><span><Check/> Quiz et question du jour</span><span><Check/> Favoris synchronisés</span></div>
             <button className="primary-btn wide" onClick={()=>void signOut()}><LogOut size={17}/> Se déconnecter</button>
           </div>
@@ -748,7 +758,6 @@ function App() {
             <form className="settings-form" onSubmit={saveProfile}>
               <label>Nom affiché<input value={profileName} maxLength={80} onChange={e=>setProfileName(e.target.value)} placeholder="Votre nom ou indicatif"/></label>
               <div className="privileged-role"><Shield size={17}/><span>Statut : <b>{roleLabels[profile.role]}</b><small>Seul un administrateur peut modifier le statut d’un membre.</small></span></div>
-              {profile.role==='association'&&<label>Nom de l’association<input required value={profileOrganization} maxLength={120} onChange={e=>setProfileOrganization(e.target.value)} placeholder="Nom de votre association"/></label>}
               <button className="primary-btn wide" disabled={settingsBusy}><Save size={16}/> Enregistrer mon profil</button>
             </form>
             <div className="settings-divider"></div>
