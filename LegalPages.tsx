@@ -74,7 +74,7 @@ const pages: Record<LegalPageKey, { eyebrow: string; intro: string; sections: { 
         'Fonctionnalités : identifiants des fiches ajoutées aux favoris, réponses et dates de participation aux quiz, points associés et éventuels ajustements de score. Si vous envoyez un signalement, son type, son sujet, son contenu, la page concernée et son état de traitement sont également enregistrés.',
         'Connexion Google : si cette méthode est choisie, Google transmet les informations nécessaires à l’authentification, notamment un identifiant de compte et les informations de profil autorisées.',
         'Données techniques : informations de connexion et journaux techniques susceptibles d’être traités par les prestataires d’hébergement et de sécurité, notamment l’adresse IP, le navigateur et les requêtes nécessaires au fonctionnement du site.',
-        'BINÔME ne demande pas de données de santé, de données opérationnelles nominatives ou de données sensibles dans le cadre de ses fonctionnalités actuelles. N’inscrivez pas de telles informations dans votre nom affiché.'
+        'BINÔME ne demande pas de données de santé, de données opérationnelles nominatives ou de données sensibles. N’inscrivez pas de telles informations dans votre nom affiché ni dans un signalement. Les signalements ne doivent contenir aucune donnée personnelle de victime, photographie, donnée de santé ou information opérationnelle confidentielle.'
       ]},
       { title: 'Finalités et bases juridiques', body: [
         'Créer et gérer les comptes, authentifier les utilisateurs et fournir les favoris, quiz et classements : exécution du service demandé par l’utilisateur.',
@@ -82,7 +82,7 @@ const pages: Record<LegalPageKey, { eyebrow: string; intro: string; sections: { 
         'Répondre aux demandes des utilisateurs et respecter les obligations légales : intérêt légitime ou obligation légale selon la demande.'
       ]},
       { title: 'Destinataires et prestataires', body: [
-        'Les données nécessaires sont accessibles à l’éditeur habilité et aux prestataires techniques dans la limite de leurs fonctions. Les signalements sont accessibles uniquement aux comptes disposant d’un rôle Éditeur ou Admin, ainsi qu’à leur auteur pour consulter son propre envoi.',
+        'Les données nécessaires sont accessibles à l’éditeur habilité et aux prestataires techniques dans la limite de leurs fonctions. Les signalements sont accessibles aux comptes disposant d’un rôle Éditeur ou Admin pour leur traitement. Leur auteur peut demander des informations sur le suivi à contact@byquentin.fr.',
         'GitHub, Inc. fournit l’hébergement du site statique via GitHub Pages. GitHub peut traiter des données techniques et journaux liés à la consultation du site.',
         'Supabase fournit la base de données et l’authentification. La région principale du projet est eu-west-2, à Londres (Royaume-Uni). Supabase indique que les données principales de la base et de l’authentification sont hébergées dans la région choisie ; certaines opérations de support, de télémétrie ou de fonctionnement peuvent impliquer d’autres localisations selon sa documentation et ses sous-traitants.',
         'Google intervient uniquement si l’utilisateur choisit la connexion Google. Les traitements effectués par Google sont également soumis à ses propres conditions et à sa politique de confidentialité.'
