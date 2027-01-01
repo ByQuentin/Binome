@@ -3,7 +3,7 @@ import {
   Activity, ArrowRight, BookOpen, Bookmark, BookmarkCheck, Check, ChevronRight,
   ClipboardList, Clock3, Flame, Gauge, HeartPulse, Home, Info, LogIn, LogOut,
   Menu, Search, Shield, Target, UserRound, Wrench, X, LockKeyhole, Save, Sun, Moon,
-  Brain, Wind, Radio, Car, TreePine
+  Brain, Wind, Radio, Car, TreePine, LayoutGrid
 } from 'lucide-react';
 import { createClient, type SupabaseClient, type User } from '@supabase/supabase-js';
 import EditorPanel from './EditorPanel';
@@ -79,7 +79,7 @@ const nav: {label:Page; icon:any}[] = [
 const nominalLoss: Record<string, {flow:number; loss:number}> = {
   '45': {flow:250,loss:1.5}, '70': {flow:500,loss:0.55}, '110': {flow:1000,loss:0.28}
 };
-const APP_VERSION = '0.12.2';
+const APP_VERSION = '0.12.3';
 const supabaseUrl = (import.meta.env.VITE_SUPABASE_URL as string | undefined) || 'https://jmljypcvhxhidmcuecik.supabase.co';
 const supabaseAnonKey = (import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined) || 'sb_publishable_zFNLejwB5eGod9lREqaXlg_uhce60Q_';
 const supabase: SupabaseClient = createClient(supabaseUrl, supabaseAnonKey);
@@ -485,6 +485,7 @@ function App() {
     {key:'INCENDIE',label:'Incendie',icon:Flame},
     {key:'SECOURS ROUTIER',label:'Secours routier',icon:Car},
     {key:'FEN',label:'Feux espaces naturels',icon:TreePine},
+    {key:'DIV',label:'Divers',icon:LayoutGrid},
   ];
   const commandementSheets = sheets.filter(s=>s.category==='COMMANDEMENT' && s.kind==='Urgence');
   const radioSheet = commandementSheets.find(s=>s.title.toLowerCase().includes('transmission')) ?? null;
