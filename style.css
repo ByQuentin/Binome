@@ -578,7 +578,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 [data-theme="light"] .nav-item.active svg:first-child{color:#bd2938}
 [data-theme="light"] .member-nav,[data-theme="light"] .sidebar-bottom{border-color:#ded5c5}
 [data-theme="light"] .sidebar-bottom small{color:#918777}
-[data-theme="light"] .topbar{background:#F1EBDD E8;border-color:#e4dccb}
+[data-theme="light"] .topbar{background:#F1EBDDE8;border-color:#e4dccb}
 [data-theme="light"] .crumb{color:#302c26}
 [data-theme="light"] .status{color:#766e63}
 [data-theme="light"] .account-btn,[data-theme="light"] .icon-btn{color:#62594e}
