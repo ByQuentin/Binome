@@ -1076,3 +1076,29 @@ h1,h2,h3,.brand b,.hero h1,.page-heading h1,.detail-head h1{
 @media(max-width:650px){
   .home-intervention-cta{width:100%;justify-content:center;min-height:48px;margin-left:0;margin-top:4px}
 }
+
+
+/* ---- v5 : 3 cartes d'accès plus grandes et colorées dans le menu intervention ---- */
+.intervention-action{
+  min-height:108px!important;padding:20px!important;gap:18px!important;
+  border-width:1px!important;
+}
+.intervention-action>svg:first-child{width:30px;height:30px;flex-shrink:0}
+.intervention-action b{font-size:17px!important}
+.intervention-action small{font-size:12.5px!important;line-height:1.4}
+
+.intervention-action-suap{background:rgba(63,158,109,.10)!important;border-color:#3f9e6d!important}
+.intervention-action-suap>svg:first-child{color:#57c98a}
+.intervention-action-suap:active{background:rgba(63,158,109,.18)!important}
+
+.intervention-action-autre{background:rgba(208,38,47,.10)!important;border-color:var(--accent)!important}
+.intervention-action-autre>svg:first-child{color:var(--accent)}
+.intervention-action-autre:active{background:rgba(208,38,47,.18)!important}
+
+.intervention-action-tools{background:rgba(74,125,184,.10)!important;border-color:#4a7db8!important}
+.intervention-action-tools>svg:first-child{color:#6ea1e0}
+.intervention-action-tools:active{background:rgba(74,125,184,.18)!important}
+
+[data-theme="light"] .intervention-action-suap{background:rgba(63,158,109,.08)!important}
+[data-theme="light"] .intervention-action-autre{background:rgba(194,37,46,.08)!important}
+[data-theme="light"] .intervention-action-tools{background:rgba(74,125,184,.08)!important}
