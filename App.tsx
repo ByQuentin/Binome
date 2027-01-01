@@ -71,6 +71,7 @@ function App() {
   const [quizIndex,setQuizIndex] = useState(0);
   const [quizAnswer,setQuizAnswer] = useState<number|null>(null);
   const [dailyAnswer,setDailyAnswer] = useState<DailyAnswer|null>(null);
+  const [totalPoints,setTotalPoints] = useState(0);
   const [dailySelection,setDailySelection] = useState<number|null>(null);
   const [user,setUser] = useState<User|null>(null);
     const [authMode,setAuthMode] = useState<'login'|'signup'>('login');
@@ -101,18 +102,20 @@ function App() {
   }, []);
 
   useEffect(() => {
-    if (!user || !supabase) { setFavorites([]); setDailyAnswer(null); return; }
+    if (!user || !supabase) { setFavorites([]); setDailyAnswer(null); setTotalPoints(0); return; }
     let alive = true;
     const loadMemberData = async () => {
       const today = localDateKey();
-      const [favResult,dailyResult] = await Promise.all([
+      const [favResult,dailyResult,scoreResult] = await Promise.all([
         supabase!.from('user_favorites').select('sheet_id').eq('user_id',user.id),
-        supabase!.from('daily_quiz_answers').select('selected_index,points,question_date').eq('user_id',user.id).eq('question_date',today).maybeSingle()
+        supabase!.from('daily_quiz_answers').select('selected_index,points,question_date').eq('user_id',user.id).eq('question_date',today).maybeSingle(),
+        supabase!.from('daily_quiz_answers').select('points').eq('user_id',user.id)
       ]);
       if (!alive) return;
       if (!favResult.error) setFavorites((favResult.data ?? []).map(row=>row.sheet_id));
       if (!dailyResult.error && dailyResult.data) setDailyAnswer(dailyResult.data as DailyAnswer);
       else setDailyAnswer(null);
+      if (!scoreResult.error) setTotalPoints((scoreResult.data ?? []).reduce((sum,row)=>sum+Number(row.points||0),0));
     };
     void loadMemberData();
     return () => { alive = false; };
@@ -167,7 +170,7 @@ function App() {
     const points = 1 + (dailySelection===dailyQuestion.correct ? 1 : 0);
     const row = {user_id:user.id,question_date:today,question_id:dailyQuestion.id,selected_index:dailySelection,points};
     const {error} = await supabase.from('daily_quiz_answers').insert(row);
-    if (!error) setDailyAnswer({selected_index:dailySelection,points,question_date:today});
+    if (!error) { setDailyAnswer({selected_index:dailySelection,points,question_date:today}); setTotalPoints(current=>current+points); }
     else setAuthMessage('Impossible d’enregistrer votre réponse. Réessayez ou contactez-nous si le problème persiste.');
   };
 
@@ -260,7 +263,7 @@ function App() {
       </section>}
       {page==='Quiz' && <section className="content quiz-content">
         <div className="page-heading"><span className="eyebrow">ENTRAÎNEMENT</span><h1>Le quiz BINÔME</h1><p>Une question quotidienne, puis entraînez-vous par spécialité.</p></div>
-        <div className="daily-card"><div className="daily-head"><div><span className="eyebrow red">QUESTION DU JOUR</span><h2>{new Date().toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long'})}</h2></div><div className="daily-points"><strong>{dailyPoints}</strong><span>POINTS AUJOURD’HUI</span></div></div>
+        <div className="daily-card"><div className="daily-head"><div><span className="eyebrow red">QUESTION DU JOUR</span><h2>{new Date().toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long'})}</h2></div><div className="daily-points"><strong>{totalPoints}</strong><span>POINTS CUMULÉS</span><small>Aujourd’hui : {dailyPoints}/2</small></div></div>
           <span className="quiz-pill">{dailyQuestion.id.split('-')[0].toUpperCase()}</span><h3>{dailyQuestion.q}</h3>
           <div className="answers">{dailyQuestion.answers.map((a,i)=><button key={i} disabled={!!dailyAnswer} className={\`answer \${dailyAnswer?.selected_index===i?'chosen':''} \${dailyAnswer&&i===dailyQuestion.correct?'correct':''}\`} onClick={()=>setDailySelection(i)}><span>{String.fromCharCode(65+i)}</span>{a}{dailyAnswer&&i===dailyQuestion.correct&&<Check size={18}/>}</button>)}</div>
           {dailyAnswer ? <div className={\`explanation \${dailyAnswer.points===2?'good':''}\`}><b>{dailyAnswer.points===2?'Bonne réponse · 2 points':'Réponse enregistrée · 1 point'}</b><p>{dailyQuestion.explain}</p></div> : <button className="primary-btn wide" disabled={dailySelection===null} onClick={()=>void saveDailyAnswer()}>Valider ma réponse <ArrowRight size={17}/></button>}
