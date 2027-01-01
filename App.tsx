@@ -727,13 +727,16 @@ function App() {
         {!interventionSheet && <button className="intervention-back" onClick={goInterventionMenu}>← Retour à l’accueil intervention</button>}
         <div className="intervention-intro"><span>{interventionSection==='fiches-suap'?'FICHES MÉMO · SUAP':'FICHES MÉMO · AUTRE'}</span><h1>{interventionSheet?interventionSheet.title:interventionBlock?interventionBlock:'Choisir une catégorie'}</h1></div>
         {interventionSheet ? <><button className="intervention-back" onClick={()=>setInterventionSheet(null)}>← Retour aux fiches</button><p className="intervention-sheet-summary">{interventionSheet.summary}</p><SheetContent body={interventionSheet.body} className="intervention-sheet-body"/></>
-        : interventionBlock ? <>
-          <button className="intervention-back" onClick={()=>{setInterventionBlock(null);setQuery('');}}>← Retour aux catégories</button>
-          <input className="intervention-search" value={query} onChange={e=>setQuery(e.target.value)} placeholder="Rechercher une fiche…"/>
-          <div className="intervention-sheet-list">{sheets.filter(s=>s.kind==='Urgence' && (interventionSection==='fiches-suap' ? suapTitleToBlock[s.title]===interventionBlock : s.category==='SUAP' ? false : autreCatToBlock(s.category)===interventionBlock) && `${s.title} ${s.summary} ${s.category}`.toLowerCase().includes(query.toLowerCase())).map(s=><button key={s.id} onClick={()=>setInterventionSheet(s)}><span><small>{s.category}</small><b>{s.title}</b></span><ChevronRight/></button>)}</div>
-        </> : <div className="intervention-block-grid">
-          {(interventionSection==='fiches-suap'?suapBlocks:autreBlocks).map(b=><button key={b.key} className="intervention-block-card" onClick={()=>setInterventionBlock(b.key)}><b.icon/><b>{b.label}</b></button>)}
-        </div>}
+        : <>
+          <div className="intervention-library-tools">
+            <input className="intervention-search" value={query} onChange={e=>setQuery(e.target.value)} placeholder="Rechercher une fiche…"/>
+            <div className="intervention-filter-row" aria-label="Filtrer les fiches par catégorie">
+              <button className={interventionBlock===null?'active':''} onClick={()=>setInterventionBlock(null)}>Toutes</button>
+              {(interventionSection==='fiches-suap'?suapBlocks:autreBlocks).map(b=><button key={b.key} className={interventionBlock===b.key?'active':''} onClick={()=>setInterventionBlock(interventionBlock===b.key?null:b.key)}>{b.label}</button>)}
+            </div>
+          </div>
+          <div className="intervention-sheet-list">{sheets.filter(s=>s.kind==='Urgence' && (interventionSection==='fiches-suap' ? Boolean(suapTitleToBlock[s.title]) && (interventionBlock===null || suapTitleToBlock[s.title]===interventionBlock) : s.category!=='SUAP' && (interventionBlock===null || autreCatToBlock(s.category)===interventionBlock)) && `${s.title} ${s.summary} ${s.category}`.toLowerCase().includes(query.toLowerCase())).sort((a,b)=>a.title.localeCompare(b.title,'fr')).map(s=><button key={s.id} onClick={()=>setInterventionSheet(s)}><span><small>{s.category}</small><b>{s.title}</b><em>{s.summary}</em></span><ChevronRight/></button>)}</div>
+        </>
       </section>}
       {interventionSection==='commandement'&&<section className="intervention-section">
         {!interventionSheet && <button className="intervention-back" onClick={goInterventionMenu}>← Retour à l’accueil intervention</button>}
