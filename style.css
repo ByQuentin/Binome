@@ -408,3 +408,79 @@ html[data-theme="light"],html[data-theme="light"] body{background:#f2f4f7;color:
   .main { padding-top: env(safe-area-inset-top, 0px); }
   .intervention-shell { padding-top: env(safe-area-inset-top, 0px); }
 }
+
+
+/* BINÔME — palette sable douce du mode clair */
+html[data-theme="light"],html[data-theme="light"] body,
+[data-theme="light"] {
+  background:#F1EBDD;
+  color:#302C26;
+  color-scheme:light;
+}
+[data-theme="light"] .app-shell,
+[data-theme="light"] .main,
+[data-theme="light"] .intervention-shell {background:#F1EBDD;color:#302C26}
+[data-theme="light"] .sidebar,
+[data-theme="light"] .topbar,
+[data-theme="light"] .hero,
+[data-theme="light"] .intervention-banner,
+[data-theme="light"] .quick-card,
+[data-theme="light"] .sheet-row,
+[data-theme="light"] .detail-card,
+[data-theme="light"] .tool-card,
+[data-theme="light"] .daily-card,
+[data-theme="light"] .category-card,
+[data-theme="light"] .quiz-card,
+[data-theme="light"] .member-card,
+[data-theme="light"] .setup-card,
+[data-theme="light"] .editor-list-panel,
+[data-theme="light"] .editor-form,
+[data-theme="light"] .search-wrap,
+[data-theme="light"] .notice,
+[data-theme="light"] .intervention-header,
+[data-theme="light"] .intervention-action,
+[data-theme="light"] .intervention-tool-card,
+[data-theme="light"] .intervention-sheet-list button,
+[data-theme="light"] .install-banner,
+[data-theme="light"] .install-help-dialog {
+  background-color:#F8F4EA;
+  border-color:#E4DCCB;
+}
+[data-theme="light"] .hero {background:#F8F4EA}
+[data-theme="light"] .quick-card:hover,
+[data-theme="light"] .tool-card:hover,
+[data-theme="light"] .category-card:hover,
+[data-theme="light"] .google-btn:hover {background:#F5F0E5}
+[data-theme="light"] .topbar {background:#F8F4EAEF}
+[data-theme="light"] .chips button,
+[data-theme="light"] .google-btn,
+[data-theme="light"] .save-btn,
+[data-theme="light"] .editor-tabs button {background:#F8F4EA;border-color:#E4DCCB}
+[data-theme="light"] .sheet-icon,
+[data-theme="light"] .quick-icon,
+[data-theme="light"] .intervention-action .quick-icon,
+[data-theme="light"] .install-app-icon {background:#EEE7D9}
+[data-theme="light"] .time-inputs input,
+[data-theme="light"] .loss-inputs input,
+[data-theme="light"] .loss-inputs select,
+[data-theme="light"] .auth-form input,
+[data-theme="light"] .auth-form select,
+[data-theme="light"] .ari-inputs input,
+[data-theme="light"] .settings-form input,
+[data-theme="light"] .settings-form select,
+[data-theme="light"] .intervention-search,
+[data-theme="light"] .intervention-tool-fields input,
+[data-theme="light"] .intervention-tool-fields select,
+[data-theme="light"] .editor-form input,
+[data-theme="light"] .editor-form select,
+[data-theme="light"] .editor-form textarea,
+[data-theme="light"] .editor-search {background:#F8F4EA;border-color:#DDD4C5;color:#302C26}
+[data-theme="light"] .answers .answer,
+[data-theme="light"] .ari-results>div,
+[data-theme="light"] .editor-items>button {background:#F3EEE4;border-color:#E4DCCB;color:#383229}
+[data-theme="light"] .topbar,
+[data-theme="light"] .sidebar,
+[data-theme="light"] .member-nav,
+[data-theme="light"] .sidebar-bottom,
+[data-theme="light"] footer {border-color:#E4DCCB}
+[data-theme="light"] .theme-toggle {background:#F8F4EA;border-color:#DDD4C5}
