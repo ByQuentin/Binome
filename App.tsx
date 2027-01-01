@@ -235,7 +235,7 @@ function App() {
     (page!=='Fiches' || s.kind===sheetMode) &&
     (page!=='Favoris' || favorites.includes(s.id)) &&
     `${s.title} ${s.summary} ${s.category}`.toLowerCase().includes(query.toLowerCase())
-  ),[category,query,page,favorites,sheetMode]);
+  ),[sheets,category,query,page,favorites,sheetMode]);
 
   const go = (p:Page) => {
     if ((p==='Quiz' || p==='Favoris') && !user) { setPage('Membre'); setAuthMessage('Connectez-vous pour accéder aux quiz et à vos favoris.'); }
