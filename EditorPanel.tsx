@@ -17,7 +17,7 @@ const sheetCategories = ['SUAP','INCENDIE','FEUX ESPACES NATURELS','SECOURS ROUT
 const quizCategories = ['SUAP','INCENDIE','SECOURS ROUTIER','DIV','CHEF D’ÉQUIPE','CHEF D’AGRÈS'].sort((a,b)=>a.localeCompare(b,'fr'));
 const emptySheet = ():Sheet => ({id:'',category:'SUAP',kind:'Urgence',title:'',summary:'',body:[],tag:'',source:'',sort_order:0});
 const emptyQuestion = ():Question => ({id:'',category:'SUAP',question:'',answers:['','','',''],correct_index:0,explanation:'',sort_order:0});
-const routeSlug = (value:string) => value.normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
+const routeSlug = (value:string) => value.normalize('NFD').split('').filter(char=>{const code=char.charCodeAt(0);return code<768||code>879;}).join('').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
 const sheetRouteSlug = (sheet:Sheet) => `${routeSlug(sheet.category)}/${routeSlug(sheet.title)}-${routeSlug(sheet.kind??'fiche')}`;
 
 export default function EditorPanel({supabase,isAdmin,currentUserId,onContentChanged,initialSheetId,onInitialSheetHandled,onOpenReportPage,onEditReportSheet}:Props) {
