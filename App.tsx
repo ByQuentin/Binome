@@ -122,7 +122,7 @@ const nav: {label:Page; icon:any}[] = [
 const nominalLoss: Record<string, {flow:number; loss:number}> = {
   '45': {flow:250,loss:1.5}, '70': {flow:500,loss:0.55}, '110': {flow:1000,loss:0.28}
 };
-const APP_VERSION = '0.21.0';
+const APP_VERSION = '0.24.0';
 const supabaseUrl = (import.meta.env.VITE_SUPABASE_URL as string | undefined) || 'https://jmljypcvhxhidmcuecik.supabase.co';
 const supabaseAnonKey = (import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined) || 'sb_publishable_zFNLejwB5eGod9lREqaXlg_uhce60Q_';
 const supabase: SupabaseClient = createClient(supabaseUrl, supabaseAnonKey);
@@ -251,6 +251,7 @@ function App() {
   const [leaderboards,setLeaderboards] = useState<{month:LeaderboardEntry[];global:LeaderboardEntry[]}>({month:[],global:[]});
   const [user,setUser] = useState<User|null>(null);
   const [profile,setProfile] = useState<MemberProfile|null>(null);
+  const [reportCounts,setReportCounts] = useState({pending:0,assistance:0});
   const [authMode,setAuthMode] = useState<'login'|'signup'>('login');
   const [displayName,setDisplayName] = useState('');
   const [profileName,setProfileName] = useState('');
@@ -478,6 +479,29 @@ function App() {
     });
     return () => { alive = false; };
   }, [user]);
+
+  useEffect(() => {
+    const role=profile?.role;
+    if(!user || (role!=='admin' && role!=='editeur')) { setReportCounts({pending:0,assistance:0}); return; }
+    let alive=true;
+    const refreshReportCounts=async () => {
+      const {data,error}=await supabase.from('user_reports').select('status').in('status',['En attente','Besoin assistance']);
+      if(!alive || error) return;
+      const rows=(data??[]) as {status:string}[];
+      setReportCounts({
+        pending:rows.filter(row=>row.status==='En attente').length,
+        assistance:rows.filter(row=>row.status==='Besoin assistance').length
+      });
+    };
+    void refreshReportCounts();
+    const channel=supabase.channel('binome-report-counts')
+      .on('postgres_changes',{event:'*',schema:'public',table:'user_reports'},()=>{void refreshReportCounts();})
+      .subscribe();
+    const interval=window.setInterval(()=>{void refreshReportCounts();},45000);
+    const onFocus=()=>{if(document.visibilityState==='visible')void refreshReportCounts();};
+    document.addEventListener('visibilitychange',onFocus);
+    return ()=>{alive=false;window.clearInterval(interval);document.removeEventListener('visibilitychange',onFocus);void supabase.removeChannel(channel);};
+  },[user?.id,profile?.role]);
   
   useEffect(() => {
     if(profile?.role==='civil' && (interventionSection==='fiches-autre'||interventionSection==='commandement')) {
@@ -797,7 +821,7 @@ function App() {
       <div className="side-label">ESPACE OPÉRATIONNEL</div>
       {nav.map(({label,icon:Icon})=><button key={label} className={`nav-item ${page===label?'active':''}`} onClick={()=>go(label)}><Icon size={18}/>{label}<ChevronRight size={15} className="nav-arrow"/></button>)}
       <button className={`nav-item member-nav ${page==='Membre'?'active':''}`} onClick={()=>go('Membre')}><UserRound size={18}/><span className="member-nav-copy"><b>{user?'Mon compte':'Espace membre'}</b>{user&&<small><i/> CONNECTÉ{profile?` · ${roleLabels[profile.role].toUpperCase()}`:''}</small>}</span><ChevronRight size={15} className="nav-arrow"/></button>
-      {(profile?.role==='admin'||profile?.role==='editeur')&&<button className={`nav-item ${page==='Édition'?'active':''}`} onClick={()=>go('Édition')}><Shield size={18}/>Espace édition<ChevronRight size={15} className="nav-arrow"/></button>}
+      {(profile?.role==='admin'||profile?.role==='editeur')&&<button className={`nav-item ${page==='Édition'?'active':''}`} onClick={()=>go('Édition')}><Shield size={18}/><span className="edition-nav-copy">Espace édition</span><span className="edition-nav-badges">{reportCounts.pending>0&&<span className="nav-alert-count pending" title={`${reportCounts.pending} signalement(s) en attente`}>{reportCounts.pending}</span>}{profile.role==='admin'&&reportCounts.assistance>0&&<span className="nav-alert-count assistance" title={`${reportCounts.assistance} signalement(s) en assistance`}>{reportCounts.assistance}</span>}</span><ChevronRight size={15} className="nav-arrow"/></button>}
       <div className="sidebar-bottom"><div className={`offline ${isOnline?'is-online':'is-offline'}`}><span className="online-dot"/> {isOnline?'Connexion disponible':'Hors ligne'}</div><small>VERSION {APP_VERSION}</small></div>
     </aside>
     {menuOpen && <button className="sidebar-backdrop" onClick={()=>setMenuOpen(false)} aria-label="Fermer le menu" />}
