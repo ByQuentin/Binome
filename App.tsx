@@ -130,7 +130,7 @@ const supabase: SupabaseClient = createClient(supabaseUrl, supabaseAnonKey);
 type RouteState = { page:Page; intervention:boolean; section:'menu'|'fiches-suap'|'fiches-autre'|'commandement'|'tools'; sheetSlug:string|null; quizSlug:string|null };
 const routeBase = import.meta.env.BASE_URL.replace(/\/$/,'');
 function routeSlug(value:string) { return value.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,''); }
-function sheetRouteSlug(sheet:Sheet) { const routeCategory=sheet.category==='AUTRE'?({'Incendie':'INCENDIE','Secours routier':'SECOURS ROUTIER','Feux espaces naturels':'FEUX ESPACES NATURELS','Inondation':'INONDATION','Électricité':'ÉLECTRICITÉ'}[sheet.subcategory??'']??'DIV'):sheet.category; return `${routeSlug(routeCategory)}/${routeSlug(sheet.title)}-${routeSlug(sheet.kind??'fiche')}`; }
+function sheetRouteSlug(sheet:Sheet) { const routeCategory=sheet.category==='AUTRE'?(({'Incendie':'INCENDIE','Secours routier':'SECOURS ROUTIER','Feux espaces naturels':'FEUX ESPACES NATURELS','Inondation':'INONDATION','Électricité':'ÉLECTRICITÉ'} as Record<string,string>)[sheet.subcategory??'']??'DIV'):sheet.category; return `${routeSlug(routeCategory)}/${routeSlug(sheet.title)}-${routeSlug(sheet.kind??'fiche')}`; }
 function readAppRoute(pathname:string):RouteState {
   const relative = routeBase && pathname.startsWith(routeBase) ? pathname.slice(routeBase.length) : pathname;
   const parts = relative.split('/').filter(Boolean); const root = parts[0] ?? '';
