@@ -3,7 +3,7 @@ import {
   Activity, ArrowRight, BookOpen, Bookmark, BookmarkCheck, Check, ChevronRight,
   ClipboardList, Clock3, Flame, Gauge, HeartPulse, Home, Info, LogIn, LogOut,
   Menu, Search, Shield, Target, UserRound, Wrench, X, LockKeyhole, Save, Sun, Moon,
-  Brain, Wind, Radio, Car, TreePine, LayoutGrid, Flag
+  Brain, Wind, Radio, Car, TreePine, LayoutGrid, Flag, Droplets, Zap
 } from 'lucide-react';
 import { createClient, type SupabaseClient, type User } from '@supabase/supabase-js';
 import EditorPanel from './EditorPanel';
@@ -12,7 +12,7 @@ import LegalPages, { type LegalPageKey } from './LegalPages';
 import { extendedSheets } from './library';
 
 type Page = 'Accueil' | 'Fiches' | 'Outils' | 'Quiz' | 'Favoris' | 'Membre' | 'Édition' | LegalPageKey;
-type Sheet = { id: string; category: string; title: string; summary: string; body: string[]; tag: string; kind?: 'Révision' | 'Formation' | 'Urgence' | null; source?: string | null };
+type Sheet = { id: string; category: string; subcategory?: string | null; title: string; summary: string; body: string[]; tag: string; kind?: 'Révision' | 'Formation' | 'Urgence' | null; source?: string | null };
 type QuizQuestion = { id: string; q: string; answers: string[]; explain: string };
 type DailyAnswer = { selected_index: number; points: number; question_date: string; is_correct?: boolean; explanation?: string };
 type AppRole = 'admin' | 'editeur' | 'vip' | 'pompier' | 'civil';
@@ -130,7 +130,7 @@ const supabase: SupabaseClient = createClient(supabaseUrl, supabaseAnonKey);
 type RouteState = { page:Page; intervention:boolean; section:'menu'|'fiches-suap'|'fiches-autre'|'commandement'|'tools'; sheetSlug:string|null; quizSlug:string|null };
 const routeBase = import.meta.env.BASE_URL.replace(/\/$/,'');
 function routeSlug(value:string) { return value.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,''); }
-function sheetRouteSlug(sheet:Sheet) { return `${routeSlug(sheet.category)}/${routeSlug(sheet.title)}-${routeSlug(sheet.kind??'fiche')}`; }
+function sheetRouteSlug(sheet:Sheet) { const routeCategory=sheet.category==='AUTRE'?(({'Incendie':'INCENDIE','Secours routier':'SECOURS ROUTIER','Feux espaces naturels':'FEUX ESPACES NATURELS','Inondation':'INONDATION','Électricité':'ÉLECTRICITÉ'} as Record<string,string>)[sheet.subcategory??'']??'DIV'):sheet.category; return `${routeSlug(routeCategory)}/${routeSlug(sheet.title)}-${routeSlug(sheet.kind??'fiche')}`; }
 function readAppRoute(pathname:string):RouteState {
   const relative = routeBase && pathname.startsWith(routeBase) ? pathname.slice(routeBase.length) : pathname;
   const parts = relative.split('/').filter(Boolean); const root = parts[0] ?? '';
@@ -551,7 +551,7 @@ function App() {
   const dailyQuestion = dailyQuestions[dailyQuestionIndex(today,dailyQuestions.length)] ?? Object.values(quizSets)[0][0];
   const dailyPoints = dailyAnswer?.points ?? 0;
   const globalNeedle=globalQuery.trim().toLocaleLowerCase('fr');
-  const globalSheetResults=globalNeedle?sheets.filter(s=>(profile?.role!=='civil'||s.category==='SUAP')&&s.kind!=='Révision'&&`${s.title} ${s.summary} ${s.category}`.toLocaleLowerCase('fr').includes(globalNeedle)).slice(0,5):[];
+  const globalSheetResults=globalNeedle?sheets.filter(s=>(profile?.role!=='civil'||s.category==='SUAP')&&s.kind!=='Révision'&&`${s.title} ${s.summary} ${s.category} ${s.subcategory??''}`.toLocaleLowerCase('fr').includes(globalNeedle)).slice(0,5):[];
   const globalToolCatalog=[
     {id:'tool-pulse',title:'Compteur de pouls',description:'Mesure du pouls et chronomètre',keywords:'pouls bpm fréquence cardiaque'},
     {id:'tool-time',title:'Convertisseur de temps',description:'Minutes et secondes',keywords:'temps minute seconde conversion'},
@@ -570,7 +570,7 @@ function App() {
     (category==='TOUT' || s.category===category) &&
     (page!=='Fiches' || s.kind===sheetMode) &&
     (page!=='Favoris' || favorites.includes(s.id)) &&
-    `${s.title} ${s.summary} ${s.category}`.toLowerCase().includes(query.toLowerCase())
+    `${s.title} ${s.summary} ${s.category} ${s.subcategory??''}`.toLowerCase().includes(query.toLowerCase())
   ).sort((a,b)=>a.title.localeCompare(b.title,'fr')),[sheets,category,query,page,favorites,sheetMode,profile]);
 
   const switchOpenedMode = (mode:'Formation'|'Urgence') => {
@@ -773,11 +773,13 @@ function App() {
     {key:'VENTILATION',label:'Ventilation',icon:Wind},
     {key:'CIRCULATION',label:'Circulation',icon:HeartPulse},
   ];
-  const autreCatToBlock = (cat:string) => cat==='INCENDIE'?'INCENDIE':cat==='SECOURS ROUTIER'?'SECOURS ROUTIER':cat==='FEUX ESPACES NATURELS'?'FEN':cat==='COMMANDEMENT'?'COMMANDEMENT':'DIV';
+  const autreCatToBlock = (subcategory:string) => subcategory==='Incendie'?'INCENDIE':subcategory==='Secours routier'?'SECOURS ROUTIER':subcategory==='Feux espaces naturels'?'FEN':subcategory==='Inondation'?'INONDATION':subcategory==='Électricité'?'ELECTRICITE':'DIV';
   const autreBlocks: {key:string;label:string;icon:typeof Brain}[] = [
     {key:'INCENDIE',label:'Incendie',icon:Flame},
     {key:'SECOURS ROUTIER',label:'Secours routier',icon:Car},
     {key:'FEN',label:'Feux espaces naturels',icon:TreePine},
+    {key:'INONDATION',label:'Inondation',icon:Droplets},
+    {key:'ELECTRICITE',label:'Électricité',icon:Zap},
     {key:'DIV',label:'Divers',icon:LayoutGrid},
   ];
   const commandementSheets = sheets.filter(s=>s.category==='COMMANDEMENT' && s.kind==='Urgence');
@@ -801,7 +803,7 @@ function App() {
         : interventionBlock ? <>
           <button className="intervention-back" onClick={()=>{setInterventionBlock(null);setQuery('');}}>← Retour aux catégories</button>
           <input className="intervention-search" value={query} onChange={e=>setQuery(e.target.value)} placeholder="Rechercher une fiche…"/>
-          <div className="intervention-sheet-list">{sheets.filter(s => s.kind === 'Urgence' && (interventionSection==='fiches-suap' ? suapTitleToBlock[s.title]===interventionBlock : s.category!=='SUAP' && autreCatToBlock(s.category)===interventionBlock) && `${s.title} ${s.summary} ${s.category}`.toLowerCase().includes(query.toLowerCase())).sort((a,b)=>a.title.localeCompare(b.title,'fr')).map(s=><button key={s.id} onClick={()=>setInterventionSheet(s)}><span><small>{s.category}</small><b>{s.title}</b><em>{s.summary}</em></span><ChevronRight/></button>)}</div>
+          <div className="intervention-sheet-list">{sheets.filter(s => s.kind === 'Urgence' && (interventionSection==='fiches-suap' ? (s.subcategory?.toUpperCase()??suapTitleToBlock[s.title])===interventionBlock : s.category==='AUTRE' && autreCatToBlock(s.subcategory??'')===interventionBlock) && `${s.title} ${s.summary} ${s.category} ${s.subcategory??''}`.toLowerCase().includes(query.toLowerCase())).sort((a,b)=>a.title.localeCompare(b.title,'fr')).map(s=><button key={s.id} onClick={()=>setInterventionSheet(s)}><span><small>{s.subcategory??s.category}</small><b>{s.title}</b><em>{s.summary}</em></span><ChevronRight/></button>)}</div>
         </> : <div className="intervention-block-grid">
           {(interventionSection==='fiches-suap'?suapBlocks:autreBlocks).map(b=><button key={b.key} className="intervention-block-card" onClick={()=>setInterventionBlock(b.key)}><b.icon/><b>{b.label}</b></button>)}
         </div>}

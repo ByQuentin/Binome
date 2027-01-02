@@ -1643,3 +1643,6 @@ h1,h2,h3,.brand b,.hero h1,.page-heading h1,.detail-head h1{
 .report-delete-btn:hover{background:rgba(190,48,61,.15)}
 .report-delete-btn:disabled{opacity:.5;cursor:wait}
 @media(max-width:560px){.report-action-row{flex-direction:column}.report-action-row button,.report-delete-btn{width:100%}.report-delete-btn{align-self:stretch}}
+
+.editor-filter-label>label{display:flex;flex-direction:column;gap:7px;min-width:0}
+.editor-filter-label{gap:10px}

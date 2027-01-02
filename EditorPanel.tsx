@@ -4,7 +4,7 @@ import { BookOpen, ClipboardList, Users, Plus, Save, Trash2, Shield, Search, Fil
 import SheetContent from './SheetContent';
 
 type AppRole = 'admin' | 'editeur' | 'vip' | 'pompier' | 'civil';
-type Sheet = { id:string; category:string; kind:'Révision'|'Formation'|'Urgence'|null; title:string; summary:string; body:string[]; tag:string; source:string|null; sort_order:number };
+type Sheet = { id:string; category:string; subcategory:string|null; kind:'Révision'|'Formation'|'Urgence'|null; title:string; summary:string; body:string[]; tag:string; source:string|null; sort_order:number };
 type Question = { id:string; category:string; question:string; answers:string[]; correct_index:number; explanation:string; sort_order:number };
 type Member = { id:string; email:string|null; display_name:string|null; role:AppRole; organization_name:string|null; created_at:string };
 type ReportStatus = 'En attente'|'Pris en compte'|'Besoin assistance'|'Non résolu'|'Pas un bug'|'Résolu';
@@ -13,12 +13,13 @@ const reportFolders:ReportFolder[] = ['En attente','Pris en compte','Besoin assi
 type Report = {id:string;user_id:string|null;category:string;subject:string;message:string;page_path:string|null;status:ReportStatus;admin_note:string|null;created_at:string;updated_at:string};
 type Props = { supabase:SupabaseClient; isAdmin:boolean; currentUserId:string; onContentChanged:()=>Promise<void>; initialSheetId?:string|null; onInitialSheetHandled:()=>void; onOpenReportPage:(path:string)=>void; onEditReportSheet:(path:string)=>void };
 const roleLabels:Record<AppRole,string> = {admin:'Admin',editeur:'Éditeur',vip:'VIP',pompier:'Pompier',civil:'Civil'};
-const sheetCategories = ['SUAP','INCENDIE','FEUX ESPACES NATURELS','SECOURS ROUTIER','INONDATION','ÉLECTRICITÉ','COMMANDEMENT'];
+const sheetCategories = ['SUAP','AUTRE','COMMANDEMENT'];
+const sheetSubcategories:Record<string,string[]> = {SUAP:['Conscience','Ventilation','Circulation'],AUTRE:['Incendie','Secours routier','Feux espaces naturels','Inondation','Électricité','Divers']};
 const quizCategories = ['SUAP','INCENDIE','SECOURS ROUTIER','DIV','CHEF D’ÉQUIPE','CHEF D’AGRÈS'].sort((a,b)=>a.localeCompare(b,'fr'));
-const emptySheet = ():Sheet => ({id:'',category:'SUAP',kind:'Urgence',title:'',summary:'',body:[],tag:'',source:'',sort_order:0});
+const emptySheet = ():Sheet => ({id:'',category:'SUAP',subcategory:'',kind:'Urgence',title:'',summary:'',body:[],tag:'',source:'',sort_order:0});
 const emptyQuestion = ():Question => ({id:'',category:'SUAP',question:'',answers:['','','',''],correct_index:0,explanation:'',sort_order:0});
 const routeSlug = (value:string) => value.normalize('NFD').split('').filter(char=>{const code=char.charCodeAt(0);return code<768||code>879;}).join('').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
-const sheetRouteSlug = (sheet:Sheet) => `${routeSlug(sheet.category)}/${routeSlug(sheet.title)}-${routeSlug(sheet.kind??'fiche')}`;
+const sheetRouteSlug = (sheet:Sheet) => { const routeCategory=sheet.category==='AUTRE'?(({'Incendie':'INCENDIE','Secours routier':'SECOURS ROUTIER','Feux espaces naturels':'FEUX ESPACES NATURELS','Inondation':'INONDATION','Électricité':'ÉLECTRICITÉ'} as Record<string,string>)[sheet.subcategory??'']??'DIV'):sheet.category; return `${routeSlug(routeCategory)}/${routeSlug(sheet.title)}-${routeSlug(sheet.kind??'fiche')}`; };
 
 export default function EditorPanel({supabase,isAdmin,currentUserId,onContentChanged,initialSheetId,onInitialSheetHandled,onOpenReportPage,onEditReportSheet}:Props) {
   const [tab,setTab] = useState<'Fiches'|'Quiz'|'Membres'|'Signalements'>('Fiches');
@@ -40,6 +41,7 @@ export default function EditorPanel({supabase,isAdmin,currentUserId,onContentCha
   const [selectedMember,setSelectedMember] = useState<string|null>(null);
   const [search,setSearch] = useState('');
   const [categoryFilter,setCategoryFilter] = useState('Toutes');
+  const [subcategoryFilter,setSubcategoryFilter] = useState('Toutes');
   const [questionCategoryFilter,setQuestionCategoryFilter] = useState('Toutes');
   const [previewContent,setPreviewContent] = useState(false);
   const bodyInputRef = useRef<HTMLTextAreaElement>(null);
@@ -82,9 +84,10 @@ export default function EditorPanel({supabase,isAdmin,currentUserId,onContentCha
   const saveSheet = async (event:FormEvent) => {
     event.preventDefault();
     if(!sheetDraft.title.trim() || !sheetDraft.category.trim() || !sheetDraft.body.some(part=>part.trim())) {setError('Renseignez le titre, la catégorie et le contenu de la fiche.');return;}
+    if(sheetDraft.category!=='COMMANDEMENT'&&!sheetDraft.subcategory) {setError('Choisissez une sous-catégorie pour cette fiche.');return;}
     setBusy(true);setError('');setMessage('');
     const id=sheetDraft.id || 'fiche-'+Date.now().toString(36);
-    const row={...sheetDraft,id,title:sheetDraft.title.trim(),summary:sheetDraft.summary.trim(),body:sheetDraft.body,source:sheetDraft.source?.trim()||null,updated_by:currentUserId,updated_at:new Date().toISOString(),sort_order:selectedSheet?sheetDraft.sort_order:sheets.length};
+    const row={...sheetDraft,id,subcategory:sheetDraft.category==='COMMANDEMENT'?null:sheetDraft.subcategory||null,title:sheetDraft.title.trim(),summary:sheetDraft.summary.trim(),body:sheetDraft.body,source:sheetDraft.source?.trim()||null,updated_by:currentUserId,updated_at:new Date().toISOString(),sort_order:selectedSheet?sheetDraft.sort_order:sheets.length};
     const {error:e}=await supabase.from('content_sheets').upsert(row);
     setBusy(false);
     if(e){setError(e.message);return;}
@@ -136,7 +139,7 @@ export default function EditorPanel({supabase,isAdmin,currentUserId,onContentCha
     if(chosen) selectSheet(chosen);
   };
   const switchSheetKind = (kind:'Formation'|'Urgence') => {
-    const existing=sheets.find(s=>s.category===sheetDraft.category&&s.title===sheetDraft.title&&s.kind===kind);
+    const existing=sheets.find(s=>s.category===sheetDraft.category&&s.subcategory===sheetDraft.subcategory&&s.title===sheetDraft.title&&s.kind===kind);
     if(existing){selectSheet(existing);return;}
     setSelectedSheet(null);
     setSheetDraft({...sheetDraft,id:'',kind});
@@ -191,16 +194,18 @@ export default function EditorPanel({supabase,isAdmin,currentUserId,onContentCha
   };
 
   const sheetGroups = sheets.filter(s=>s.kind!=='Révision').reduce((groups,s)=>{
-    const key=s.category+'::'+s.title;
+    const key=s.category+'::'+(s.subcategory??'')+'::'+s.title;
     const group=groups.find(item=>item.key===key);
     if(group) group.variants.push(s);
-    else groups.push({key,title:s.title,category:s.category,summary:s.summary,variants:[s]});
+    else groups.push({key,title:s.title,category:s.category,subcategory:s.subcategory??null,summary:s.summary,variants:[s]});
     return groups;
-  },[] as Array<{key:string;title:string;category:string;summary:string;variants:Sheet[]}>).sort((a,b)=>a.title.localeCompare(b.title,'fr'));
+  },[] as Array<{key:string;title:string;category:string;subcategory:string|null;summary:string;variants:Sheet[]}>).sort((a,b)=>a.title.localeCompare(b.title,'fr'));
   const filteredSheetGroups=sheetGroups.filter(group=>
-    (group.title+' '+group.category+' '+group.summary).toLowerCase().includes(search.toLowerCase())&&
-    (categoryFilter==='Toutes'||group.category===categoryFilter)
+    (group.title+' '+group.category+' '+(group.subcategory??'')+' '+group.summary).toLowerCase().includes(search.toLowerCase())&&
+    (categoryFilter==='Toutes'||group.category===categoryFilter)&&
+    (subcategoryFilter==='Toutes'||group.subcategory===subcategoryFilter)
   );
+  const availableSheetSubcategories=categoryFilter==='Toutes'?[...new Set(sheetGroups.map(group=>group.subcategory).filter((value):value is string=>Boolean(value)))].sort((a,b)=>a.localeCompare(b,'fr')):(sheetSubcategories[categoryFilter]??[]);
   const availableQuizCategories=[...new Set([...quizCategories,...questions.map(q=>q.category)])].sort((a,b)=>a.localeCompare(b,'fr'));
   const filteredQuestions=questions.filter(q=>(q.question+' '+q.category).toLowerCase().includes(search.toLowerCase())&&(questionCategoryFilter==='Toutes'||q.category===questionCategoryFilter)).sort((a,b)=>a.category.localeCompare(b.category,'fr')||a.question.localeCompare(b.question,'fr'));
   const reportFolderCounts=reports.reduce((counts,report)=>{counts[report.status]=(counts[report.status]??0)+1;return counts;},{} as Record<ReportStatus,number>);
@@ -232,10 +237,11 @@ export default function EditorPanel({supabase,isAdmin,currentUserId,onContentCha
     </div>
     {error&&<div className="editor-alert error">{error}</div>}{message&&<div className="editor-alert success">{message}</div>}
     {tab==='Fiches'&&<div className="editor-layout">
-      <div className="editor-list-panel editor-sheet-library"><div className="editor-panel-head"><div><span className="eyebrow">BIBLIOTHÈQUE</span><b>Toutes les fiches</b></div><button className="editor-add" onClick={()=>{setSelectedSheet(null);setSheetDraft(emptySheet());setPreviewContent(false);setError('');setMessage('');}}><Plus size={16}/> Nouvelle fiche</button></div><div className="editor-search-wrap"><Search size={16}/><input className="editor-search" value={search} onChange={e=>setSearch(e.target.value)} placeholder="Titre, mot-clé…"/></div><label className="editor-filter-label">Filtrer par catégorie<select value={categoryFilter} onChange={e=>setCategoryFilter(e.target.value)}><option value="Toutes">Toutes les catégories</option>{sheetCategories.map(c=><option key={c} value={c}>{c}</option>)}</select></label><div className="editor-list-count">{filteredSheetGroups.length} fiche(s) affichée(s) · tri alphabétique</div><div className="editor-items">{filteredSheetGroups.map(group=><button key={group.key} className={group.variants.some(s=>s.id===selectedSheet)||(!selectedSheet&&sheetDraft.title===group.title&&sheetDraft.category===group.category)?'selected':''} onClick={()=>selectSheetGroup(group)}><span className="editor-item-icon"><FileText size={16}/></span><span className="editor-item-copy"><b>{group.title}</b><small><Tag size={11}/>{group.category} · {group.variants.map(s=>s.kind||'Classique').join(' / ')}</small></span><span className="editor-item-arrow">›</span></button>)}</div></div>
+      <div className="editor-list-panel editor-sheet-library"><div className="editor-panel-head"><div><span className="eyebrow">BIBLIOTHÈQUE</span><b>Toutes les fiches</b></div><button className="editor-add" onClick={()=>{setSelectedSheet(null);setSheetDraft(emptySheet());setPreviewContent(false);setError('');setMessage('');}}><Plus size={16}/> Nouvelle fiche</button></div><div className="editor-search-wrap"><Search size={16}/><input className="editor-search" value={search} onChange={e=>setSearch(e.target.value)} placeholder="Titre, mot-clé…"/></div><div className="editor-filter-label"><label>Catégorie<select value={categoryFilter} onChange={e=>{setCategoryFilter(e.target.value);setSubcategoryFilter('Toutes');}}><option value="Toutes">Toutes les catégories</option>{sheetCategories.map(c=><option key={c} value={c}>{c==='AUTRE'?'Autre':c}</option>)}</select></label><label>Sous-catégorie<select value={subcategoryFilter} onChange={e=>setSubcategoryFilter(e.target.value)}><option value="Toutes">Toutes les sous-catégories</option>{availableSheetSubcategories.map(value=><option key={value} value={value}>{value}</option>)}</select></label></div><div className="editor-list-count">{filteredSheetGroups.length} fiche(s) affichée(s) · tri alphabétique</div><div className="editor-items">{filteredSheetGroups.map(group=><button key={group.key} className={group.variants.some(s=>s.id===selectedSheet)||(!selectedSheet&&sheetDraft.title===group.title&&sheetDraft.category===group.category)?'selected':''} onClick={()=>selectSheetGroup(group)}><span className="editor-item-icon"><FileText size={16}/></span><span className="editor-item-copy"><b>{group.title}</b><small><Tag size={11}/>{group.category==='AUTRE'?'Autre':group.category}{group.subcategory?' · '+group.subcategory:''} · {group.variants.map(s=>s.kind||'Classique').join(' / ')}</small></span><span className="editor-item-arrow">›</span></button>)}</div></div>
       <form className="editor-form editor-sheet-editor" onSubmit={saveSheet}><div className="editor-form-head"><div><span className="eyebrow">{selectedSheet?'ÉDITION DU CONTENU':'NOUVEAU CONTENU'}</span><h2>{selectedSheet?'Modifier la fiche':'Créer une fiche'}</h2><p>Les champs essentiels sont regroupés pour une saisie rapide.</p></div>{selectedSheet&&<button type="button" className="editor-delete" onClick={()=>void deleteSheet(selectedSheet)} disabled={busy} title="Supprimer la fiche"><Trash2 size={16}/></button>}</div>
         <div className="editor-form-section"><div className="editor-section-title"><span>01</span><div><b>Identification</b><small>Classement et informations principales</small></div></div>
-          <div className="editor-field-grid"><label>Catégorie <select required value={sheetDraft.category} onChange={e=>setSheetDraft({...sheetDraft,category:e.target.value})}>{sheetCategories.map(c=><option key={c} value={c}>{c}</option>)}</select></label><div className="editor-kind-picker"><span>Version à modifier</span><div><button type="button" className={sheetDraft.kind==='Formation'?'active':''} onClick={()=>switchSheetKind('Formation')}>Formation</button><button type="button" className={sheetDraft.kind==='Urgence'?'active':''} onClick={()=>switchSheetKind('Urgence')}>Urgence</button></div></div></div>
+          <div className="editor-field-grid"><label>Catégorie <select required value={sheetDraft.category} onChange={e=>setSheetDraft({...sheetDraft,category:e.target.value,subcategory:''})}>{sheetCategories.map(c=><option key={c} value={c}>{c==='AUTRE'?'Autre':c}</option>)}</select></label><div className="editor-kind-picker"><span>Version à modifier</span><div><button type="button" className={sheetDraft.kind==='Formation'?'active':''} onClick={()=>switchSheetKind('Formation')}>Formation</button><button type="button" className={sheetDraft.kind==='Urgence'?'active':''} onClick={()=>switchSheetKind('Urgence')}>Urgence</button></div></div></div>
+          {sheetDraft.category==='COMMANDEMENT'?<label>Sous-catégorie<input value="Aucune — classement Commandement" readOnly/></label>:<label>Sous-catégorie<select required value={sheetDraft.subcategory??''} onChange={e=>setSheetDraft({...sheetDraft,subcategory:e.target.value})}><option value="">Choisir une sous-catégorie</option>{(sheetSubcategories[sheetDraft.category]??[]).map(value=><option key={value} value={value}>{value}</option>)}</select></label>}
           <label>Titre de la fiche<input required maxLength={120} value={sheetDraft.title} onChange={e=>setSheetDraft({...sheetDraft,title:e.target.value})} placeholder="Ex. : Reconnaissance initiale"/></label>
           <label>Résumé <small>Phrase courte affichée dans la bibliothèque</small><input maxLength={220} value={sheetDraft.summary} onChange={e=>setSheetDraft({...sheetDraft,summary:e.target.value})} placeholder="Décrivez le contenu en quelques mots"/></label>
           <p className="editor-auto-sort-note">Les fiches sont classées automatiquement par ordre alphabétique du titre.</p>
