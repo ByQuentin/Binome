@@ -19,7 +19,7 @@ const quizCategories = ['SUAP','INCENDIE','SECOURS ROUTIER','DIV','CHEF D’ÉQU
 const emptySheet = ():Sheet => ({id:'',category:'SUAP',subcategory:'',kind:'Urgence',title:'',summary:'',body:[],tag:'',source:'',sort_order:0});
 const emptyQuestion = ():Question => ({id:'',category:'SUAP',question:'',answers:['','','',''],correct_index:0,explanation:'',sort_order:0});
 const routeSlug = (value:string) => value.normalize('NFD').split('').filter(char=>{const code=char.charCodeAt(0);return code<768||code>879;}).join('').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
-const sheetRouteSlug = (sheet:Sheet) => { const routeCategory=sheet.category==='AUTRE'?({'Incendie':'INCENDIE','Secours routier':'SECOURS ROUTIER','Feux espaces naturels':'FEUX ESPACES NATURELS','Inondation':'INONDATION','Électricité':'ÉLECTRICITÉ'}[sheet.subcategory??'']??'DIV'):sheet.category; return `${routeSlug(routeCategory)}/${routeSlug(sheet.title)}-${routeSlug(sheet.kind??'fiche')}`; };
+const sheetRouteSlug = (sheet:Sheet) => { const routeCategory=sheet.category==='AUTRE'?(({'Incendie':'INCENDIE','Secours routier':'SECOURS ROUTIER','Feux espaces naturels':'FEUX ESPACES NATURELS','Inondation':'INONDATION','Électricité':'ÉLECTRICITÉ'} as Record<string,string>)[sheet.subcategory??'']??'DIV'):sheet.category; return `${routeSlug(routeCategory)}/${routeSlug(sheet.title)}-${routeSlug(sheet.kind??'fiche')}`; };
 
 export default function EditorPanel({supabase,isAdmin,currentUserId,onContentChanged,initialSheetId,onInitialSheetHandled,onOpenReportPage,onEditReportSheet}:Props) {
   const [tab,setTab] = useState<'Fiches'|'Quiz'|'Membres'|'Signalements'>('Fiches');
