@@ -208,8 +208,8 @@ export default function EditorPanel({supabase,isAdmin,currentUserId,onContentCha
     try {
       const target=new URL(report.page_path,window.location.origin);
       if(target.origin!==window.location.origin) return null;
-      const relative=target.pathname.replace(/^\\/Binome(?=\\/|$)/,'');
-      const slug=relative.replace(/^\\/fiches\\//,'').replace(/^\\/intervention\\/(?:suap|divers|commandement)\\//,'');
+      const relative=target.pathname.replace(/^\/Binome(?=\/|$)/,'');
+      const slug=relative.replace(/^\/fiches\//,'').replace(/^\/intervention\/(?:suap|divers|commandement)\//,'');
       if(slug===relative||!slug) return null;
       return sheets.find(sheet=>sheetRouteSlug(sheet)===slug)??null;
     } catch { return null; }
