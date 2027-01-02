@@ -3,7 +3,7 @@ import {
   Activity, ArrowRight, BookOpen, Bookmark, BookmarkCheck, Check, ChevronRight,
   ClipboardList, Clock3, Flame, Gauge, HeartPulse, Home, Info, LogIn, LogOut,
   Menu, Search, Shield, Target, UserRound, Wrench, X, LockKeyhole, Save, Sun, Moon,
-  Brain, Wind, Radio, Car, TreePine, LayoutGrid
+  Brain, Wind, Radio, Car, TreePine, LayoutGrid, Flag
 } from 'lucide-react';
 import { createClient, type SupabaseClient, type User } from '@supabase/supabase-js';
 import EditorPanel from './EditorPanel';
@@ -11,7 +11,7 @@ import SheetContent from './SheetContent';
 import LegalPages, { type LegalPageKey } from './LegalPages';
 import { extendedSheets } from './library';
 
-type Page = 'Accueil' | 'Fiches' | 'Outils' | 'Quiz' | 'Favoris' | 'Membre' | 'Édition' | 'Signalement' | LegalPageKey;
+type Page = 'Accueil' | 'Fiches' | 'Outils' | 'Quiz' | 'Favoris' | 'Membre' | 'Édition' | LegalPageKey;
 type Sheet = { id: string; category: string; title: string; summary: string; body: string[]; tag: string; kind?: 'Révision' | 'Formation' | 'Urgence' | null; source?: string | null };
 type QuizQuestion = { id: string; q: string; answers: string[]; explain: string };
 type DailyAnswer = { selected_index: number; points: number; question_date: string; is_correct?: boolean; explanation?: string };
@@ -138,7 +138,7 @@ function readAppRoute(pathname:string):RouteState {
   if(root==='intervention') { const sections:Record<string,RouteState['section']> = {suap:'fiches-suap',divers:'fiches-autre',commandement:'commandement',outils:'tools'}; return {...base,page:'Accueil',intervention:true,section:sections[parts[1]]??'menu',sheetSlug:parts.length>2?parts.slice(2).join('/'):null}; }
   if(root==='fiches') return {...base,page:'Fiches',sheetSlug:parts.length>1?parts.slice(1).join('/'):null};
   if(root==='outils') return {...base,page:'Outils'}; if(root==='quiz') return {...base,page:'Quiz',quizSlug:parts[1]??null};
-  if(root==='favoris') return {...base,page:'Favoris'}; if(root==='membre') return {...base,page:'Membre'}; if(root==='edition') return {...base,page:'Édition'}; if(root==='signalement') return {...base,page:'Signalement'};
+  if(root==='favoris') return {...base,page:'Favoris'}; if(root==='membre') return {...base,page:'Membre'}; if(root==='edition') return {...base,page:'Édition'};
   const legalRoutes:Record<string,LegalPageKey> = {'mentions-legales':'Mentions légales','conditions-utilisation':'Conditions d’utilisation','confidentialite':'Confidentialité','cookies':'Cookies','avertissement-operationnel':'Avertissement opérationnel','donnees-personnelles':'Données personnelles'};
   if(legalRoutes[root]) return {...base,page:legalRoutes[root]};
   return {...base,page:'Accueil'};
@@ -148,7 +148,7 @@ function appPathFor(page:Page,opened:Sheet|null,intervention:boolean,section:Rou
   if(intervention) { const sections:Record<RouteState['section'],string> = {menu:'','fiches-suap':'suap','fiches-autre':'divers',commandement:'commandement',tools:'outils'}; path='/intervention'+(sections[section]?'/'+sections[section]:'')+(interventionSheet?'/'+sheetRouteSlug(interventionSheet):''); }
   else if(opened) path='/fiches/'+sheetRouteSlug(opened);
   else if(page==='Quiz'&&quizCategory) path='/quiz/'+routeSlug(quizCategory);
-  else path=({'Accueil':'/','Fiches':'/fiches','Outils':'/outils','Quiz':'/quiz','Favoris':'/favoris','Membre':'/membre','Édition':'/edition','Mentions légales':'/mentions-legales','Conditions d’utilisation':'/conditions-utilisation','Confidentialité':'/confidentialite','Cookies':'/cookies','Avertissement opérationnel':'/avertissement-operationnel','Données personnelles':'/donnees-personnelles','Signalement':'/signalement'} as Record<Page,string>)[page];
+  else path=({'Accueil':'/','Fiches':'/fiches','Outils':'/outils','Quiz':'/quiz','Favoris':'/favoris','Membre':'/membre','Édition':'/edition','Mentions légales':'/mentions-legales','Conditions d’utilisation':'/conditions-utilisation','Confidentialité':'/confidentialite','Cookies':'/cookies','Avertissement opérationnel':'/avertissement-operationnel','Données personnelles':'/donnees-personnelles'} as Record<Page,string>)[page];
   return `${routeBase}${path}` || '/';
 }
 const initialRoute = readAppRoute(window.location.pathname);
@@ -167,6 +167,48 @@ function dailyQuestionIndex(dateKey:string,total:number) {
   while(gcd(multiplier,total)!==1){multiplier=(multiplier+1)%total;if(multiplier===0)multiplier=1;}
   const offset=total===52?21:hashText('binome-offset-'+total)%total;
   return (((dayNumber%total)*multiplier)+offset)%total;
+}
+
+type SheetReportProps = { sheet:Sheet; supabase:SupabaseClient|null; user:User|null; onLogin:()=>void };
+function SheetReport({sheet,supabase,user,onLogin}:SheetReportProps) {
+  const [expanded,setExpanded] = useState(false);
+  const [message,setMessage] = useState('');
+  const [feedback,setFeedback] = useState('');
+  const [busy,setBusy] = useState(false);
+  const submit = async (event:FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if(!user||!supabase){setFeedback('Connectez-vous pour transmettre une erreur.');return;}
+    if(message.trim().length<10){setFeedback('Décrivez l’erreur en au moins 10 caractères.');return;}
+    setBusy(true);setFeedback('');
+    const {error}=await supabase.from('user_reports').insert({
+      user_id:user.id,
+      category:'Erreur de contenu',
+      subject:('Erreur dans la fiche : '+sheet.title).slice(0,120),
+      message:message.trim(),
+      page_path:window.location.pathname
+    });
+    setBusy(false);
+    if(error){
+      setFeedback(error.message.includes('Limite de signalements')?'Vous avez atteint la limite de signalements. Réessayez dans une heure.':'Envoi impossible. Vérifiez votre connexion puis réessayez.');
+      return;
+    }
+    setMessage('');
+    setFeedback('Merci ! Votre signalement a été transmis à l’équipe BINÔME. Il est maintenant en attente de traitement.');
+  };
+  return <section className="sheet-report-box" aria-label="Signaler une erreur dans cette fiche">
+    <div className="sheet-report-header">
+      <div className="sheet-report-symbol"><Flag size={18}/></div>
+      <div className="sheet-report-copy"><b>Une erreur dans cette fiche ?</b><p>Aidez-nous à améliorer son contenu en nous indiquant ce qui doit être corrigé.</p></div>
+      <button type="button" className="primary-btn sheet-report-trigger" onClick={()=>{setExpanded(value=>!value);setFeedback('');}}>{expanded?'Fermer':'Signaler une erreur'}</button>
+    </div>
+    {expanded&&(user?<form className="sheet-report-form" onSubmit={submit}>
+      <label htmlFor={'sheet-report-message-'+sheet.id}>Description de l’erreur</label>
+      <textarea id={'sheet-report-message-'+sheet.id} required minLength={10} maxLength={3000} rows={4} value={message} onChange={event=>setMessage(event.target.value)} placeholder="Indiquez le passage concerné et expliquez ce qui vous semble incorrect…"/>
+      <p className="report-context">Ne transmettez aucune donnée personnelle de victime, donnée de santé, photographie ou information opérationnelle confidentielle.</p>
+      <button className="primary-btn wide" disabled={busy||message.trim().length<10}>{busy?'Envoi…':'Envoyer le signalement'} <ArrowRight size={16}/></button>
+    </form>:<div className="sheet-report-login"><p>Connectez-vous pour signaler une erreur dans cette fiche.</p><button type="button" className="primary-btn" onClick={onLogin}>Accéder à la connexion</button></div>)}
+    {feedback&&<p className="auth-message sheet-report-feedback" role="status">{feedback}</p>}
+  </section>;
 }
 
 function App() {
@@ -191,11 +233,6 @@ function App() {
   const [query,setQuery] = useState('');
   const [globalQuery,setGlobalQuery] = useState('');
   const [globalSearchOpen,setGlobalSearchOpen] = useState(false);
-  const [reportCategory,setReportCategory] = useState('Erreur de contenu');
-  const [reportSubject,setReportSubject] = useState('');
-  const [reportMessage,setReportMessage] = useState('');
-  const [reportFeedback,setReportFeedback] = useState('');
-  const [reportBusy,setReportBusy] = useState(false);
   const [category,setCategory] = useState('TOUT');
   const [sheetMode,setSheetMode] = useState<'Formation'|'Urgence'>('Urgence');
   const [favorites,setFavorites] = useState<string[]>([]);
@@ -520,7 +557,7 @@ function App() {
   };
 
   const go = (p:Page) => {
-    if ((p==='Quiz' || p==='Favoris' || p==='Signalement') && !user) { setPage('Membre'); setAuthMessage('Connectez-vous pour accéder à cette fonctionnalité.'); }
+    if ((p==='Quiz' || p==='Favoris') && !user) { setPage('Membre'); setAuthMessage('Connectez-vous pour accéder à cette fonctionnalité.'); }
     else setPage(p);
     setOpened(null); setIntervention(false); setInterventionSheet(null); setInterventionSection('menu');
     setQuizCategory(null); setMenuOpen(false); setQuery(''); setCategory('TOUT'); setGlobalSearchOpen(false); setGlobalQuery('');
@@ -621,16 +658,6 @@ function App() {
     const result=Array.isArray(data)?data[0]:data;
     setQuizAnswer(index);setQuizFeedback(Boolean(result?.is_correct));
   };
-  const submitReport = async (event:FormEvent) => {
-    event.preventDefault();
-    if(!user||!supabase){setReportFeedback('Connectez-vous pour envoyer un signalement.');return;}
-    if(reportSubject.trim().length<3||reportMessage.trim().length<10){setReportFeedback('Ajoutez un sujet et une description suffisamment précise.');return;}
-    setReportBusy(true);setReportFeedback('');
-    const {error}=await supabase.from('user_reports').insert({user_id:user.id,category:reportCategory,subject:reportSubject.trim(),message:reportMessage.trim(),page_path:window.location.pathname});
-    setReportBusy(false);
-    if(error){setReportFeedback(error.message.includes('Limite de signalements')?'Vous avez atteint la limite de signalements. Réessayez dans une heure.':'Envoi impossible. Vérifiez votre connexion puis réessayez.');return;}
-    setReportSubject('');setReportMessage('');setReportFeedback('Votre signalement a bien été transmis à l’équipe BINÔME. Merci.');
-  };
   const deleteAccount = async () => {
     if(!user||!supabase||deleteConfirmText!=='SUPPRIMER MON COMPTE')return;
     if(!window.confirm('Cette action est définitive. Toutes les données liées à votre compte seront supprimées. Continuer ?'))return;
@@ -726,7 +753,7 @@ function App() {
       {(interventionSection==='fiches-suap'||interventionSection==='fiches-autre')&&<section className="intervention-section">
         {!interventionSheet && <button className="intervention-back" onClick={goInterventionMenu}>← Retour à l’accueil intervention</button>}
         <div className="intervention-intro"><span>{interventionSection==='fiches-suap'?'FICHES MÉMO · SUAP':'FICHES MÉMO · AUTRE'}</span><h1>{interventionSheet?interventionSheet.title:interventionBlock?interventionBlock:'Choisir une catégorie'}</h1></div>
-        {interventionSheet ? <div className="intervention-open-sheet"><button className="intervention-back" onClick={()=>setInterventionSheet(null)}>← Retour aux fiches</button><p className="intervention-sheet-summary">{interventionSheet.summary}</p><SheetContent body={interventionSheet.body} className="intervention-sheet-body"/></div>
+        {interventionSheet ? <div className="intervention-open-sheet"><button className="intervention-back" onClick={()=>setInterventionSheet(null)}>← Retour aux fiches</button><p className="intervention-sheet-summary">{interventionSheet.summary}</p><SheetContent body={interventionSheet.body} className="intervention-sheet-body"/><SheetReport sheet={interventionSheet} supabase={supabase} user={user} onLogin={()=>go('Membre')}/></div>
         : interventionBlock ? <>
           <button className="intervention-back" onClick={()=>{setInterventionBlock(null);setQuery('');}}>← Retour aux catégories</button>
           <input className="intervention-search" value={query} onChange={e=>setQuery(e.target.value)} placeholder="Rechercher une fiche…"/>
@@ -738,7 +765,7 @@ function App() {
       {interventionSection==='commandement'&&<section className="intervention-section">
         {!interventionSheet && <button className="intervention-back" onClick={goInterventionMenu}>← Retour à l’accueil intervention</button>}
         <div className="intervention-intro"><span>COMMANDEMENT</span><h1>{interventionSheet?interventionSheet.title:interventionBlock==='FICHES'?'Fiches mémo':'Choisir une rubrique'}</h1></div>
-        {interventionSheet ? <><button className="intervention-back" onClick={()=>setInterventionSheet(null)}>← Retour</button><p className="intervention-sheet-summary">{interventionSheet.summary}</p><SheetContent body={interventionSheet.body} className="intervention-sheet-body"/></>
+        {interventionSheet ? <><button className="intervention-back" onClick={()=>setInterventionSheet(null)}>← Retour</button><p className="intervention-sheet-summary">{interventionSheet.summary}</p><SheetContent body={interventionSheet.body} className="intervention-sheet-body"/><SheetReport sheet={interventionSheet} supabase={supabase} user={user} onLogin={()=>go('Membre')}/></>
         : interventionBlock==='FICHES' ? <>
           <button className="intervention-back" onClick={()=>{setInterventionBlock(null);setQuery('');}}>← Retour aux rubriques</button>
           <input className="intervention-search" value={query} onChange={e=>setQuery(e.target.value)} placeholder="Rechercher une fiche…"/>
@@ -814,6 +841,7 @@ function App() {
         {(opened.kind==='Formation'||opened.kind==='Urgence')&&sheets.some(sheet=>sheet.category===opened.category&&sheet.title===opened.title&&sheet.kind===(opened.kind==='Formation'?'Urgence':'Formation'))&&<div className="detail-mode-switch" role="group" aria-label="Changer le mode de lecture"><button type="button" className={opened.kind==='Formation'?'selected formation':''} aria-pressed={opened.kind==='Formation'} onClick={()=>switchOpenedMode('Formation')}>Formation</button><button type="button" className={opened.kind==='Urgence'?'selected situation':''} aria-pressed={opened.kind==='Urgence'} onClick={()=>switchOpenedMode('Urgence')}>Urgence</button></div>}
         <div className="detail-card"><div className="card-kicker"><ClipboardList size={16}/> {opened.kind==='Urgence'?'CONDUITE À TENIR':opened.kind==='Formation'?'COMPRENDRE & APPROFONDIR':'POINTS CLÉS'}</div><SheetContent body={opened.body}/>{opened.source&&<p className="suap-source">Référence : {opened.source}</p>}</div>
         <div className="notice"><Info size={18}/><p><b>Information de formation.</b> Cette fiche est un aide-mémoire général. Elle ne remplace ni les référentiels, ni les protocoles, ni les ordres opérationnels de votre SDIS. Faites valider les contenus avant tout usage opérationnel.</p></div>
+        <SheetReport sheet={opened} supabase={supabase} user={user} onLogin={()=>go('Membre')}/>
       </section> : <>
       {['Mentions légales','Conditions d’utilisation','Confidentialité','Cookies','Avertissement opérationnel','Données personnelles'].includes(page) && <LegalPages page={page as LegalPageKey} onNavigate={go}/>}
       {page==='Édition' && profile && (profile.role==='admin'||profile.role==='editeur') && <EditorPanel supabase={supabase} isAdmin={profile.role==='admin'} currentUserId={user?.id??''} onContentChanged={refreshContent}/>}
@@ -913,12 +941,6 @@ function App() {
         {!quizCategory ? <div className="category-grid">{categories.map((c,i)=><button className="category-card" key={c} onClick={()=>{setQuizCategory(c);setQuizIndex(0);setQuizAnswer(null);setQuizFeedback(null);}}><span className="category-number">{String(i+1).padStart(2,'0')}</span><b>{c}</b><small>{quizSetsState[c].length} questions · entraînement</small><ArrowRight/></button>)}</div> : <div className="quiz-card"><button className="back-link" onClick={()=>{setQuizCategory(null);setQuizAnswer(null);setQuizFeedback(null);}}>← Tous les quiz</button><div className="quiz-top"><span>{quizCategory}</span><span className="quiz-pill">QUESTION {quizIndex+1}</span></div><h2>{currentQuestion.q}</h2><div className="answers">{currentQuestion.answers.map((a,i)=><button key={i} disabled={quizAnswer!==null} className={`answer ${quizAnswer===i?'chosen':''} ${quizAnswer===i&&quizFeedback===true?'correct':''} ${quizAnswer===i&&quizFeedback===false?'incorrect':''}`} onClick={()=>void submitQuizAnswer(i)}><span>{String.fromCharCode(65+i)}</span>{a}{quizAnswer===i&&quizFeedback===true&&<Check size={18}/>}</button>)}</div>{quizAnswer!==null&&<div className={`explanation ${quizFeedback?'good':''}`}><b>{quizFeedback?'Bonne réponse':'À revoir'}</b><p>{currentQuestion.explain}</p></div>}<button className="primary-btn wide" disabled={quizAnswer===null} onClick={()=>{setQuizIndex(i=>(i+1)%selectedQuiz.length);setQuizAnswer(null);setQuizFeedback(null);}}>Question suivante <ArrowRight size={17}/></button></div>}
         <div className="notice"><Info size={18}/><p>Questions pédagogiques. Elles ne remplacent pas les référentiels en vigueur, les formations ni les procédures de votre SDIS.</p></div>
       </section>}
-      {page==='Signalement' && <section className="content report-content"><div className="page-heading"><span className="eyebrow">AIDE & AMÉLIORATION</span><h1>Signaler un problème</h1><p>Une erreur dans une fiche, un bug ou une idée d’amélioration ? Transmettez-nous les détails.</p></div>
-        {user?<form className="report-form" onSubmit={submitReport}><label>Type de signalement<select value={reportCategory} onChange={e=>setReportCategory(e.target.value)}><option>Erreur de contenu</option><option>Problème technique</option><option>Suggestion</option><option>Sécurité</option><option>Autre</option></select></label><label>Sujet<input required minLength={3} maxLength={120} value={reportSubject} onChange={e=>setReportSubject(e.target.value)} placeholder="Ex. : Une erreur dans la fiche hémorragie"/></label><label>Description<textarea required minLength={10} maxLength={3000} rows={7} value={reportMessage} onChange={e=>setReportMessage(e.target.value)} placeholder="Décrivez le problème, ce que vous avez fait et ce que vous attendiez…"/></label><p className="report-context">Page concernée : {window.location.pathname}. N’incluez aucune donnée personnelle de victime, photographie, donnée de santé ou information opérationnelle confidentielle.</p><button className="primary-btn wide" disabled={reportBusy}>{reportBusy?'Envoi…':'Envoyer le signalement'} <ArrowRight size={16}/></button>{reportFeedback&&<p className="auth-message">{reportFeedback}</p>}</form>:<div className="member-card"><h2>Connexion nécessaire</h2><p>Connectez-vous pour envoyer un signalement et permettre à l’équipe de vous recontacter si besoin.</p><button className="primary-btn" onClick={()=>go('Membre')}>Accéder à la connexion</button></div>}
-      </section>}
-      {page==='Signalement' && <section className="content report-content"><div className="page-heading"><span className="eyebrow">AIDE & AMÉLIORATION</span><h1>Signaler un problème</h1><p>Une erreur dans une fiche, un bug ou une idée d’amélioration ? Transmettez-nous les détails.</p></div>
-        {user?<form className="report-form" onSubmit={submitReport}><label>Type de signalement<select value={reportCategory} onChange={e=>setReportCategory(e.target.value)}><option>Erreur de contenu</option><option>Problème technique</option><option>Suggestion</option><option>Sécurité</option><option>Autre</option></select></label><label>Sujet<input required minLength={3} maxLength={120} value={reportSubject} onChange={e=>setReportSubject(e.target.value)} placeholder="Ex. : Une erreur dans une fiche"/></label><label>Description<textarea required minLength={10} maxLength={3000} rows={7} value={reportMessage} onChange={e=>setReportMessage(e.target.value)} placeholder="Décrivez le problème, ce que vous avez fait et ce que vous attendiez…"/></label><p className="report-context">Page concernée : {window.location.pathname}</p><button className="primary-btn wide" disabled={reportBusy}>{reportBusy?'Envoi…':'Envoyer le signalement'} <ArrowRight size={16}/></button>{reportFeedback&&<p className="auth-message">{reportFeedback}</p>}</form>:<div className="member-card"><h2>Connexion nécessaire</h2><p>Connectez-vous pour envoyer un signalement.</p><button className="primary-btn" onClick={()=>go('Membre')}>Accéder à la connexion</button></div>}
-      </section>}
       {page==='Membre' && <section className="content member-content">
         <div className="page-heading"><span className="eyebrow">ESPACE PERSONNEL</span><h1>{user?'Bienvenue dans BINÔME':'Espace membre'}</h1><p>Un compte gratuit pour retrouver vos favoris et participer aux quiz.</p></div>
         {!supabase ? <div className="member-card setup-card"><div className="member-icon"><UserRound/></div><h2>Espace membre en préparation</h2><p>La connexion sécurisée sera activée après la configuration du service de comptes BINÔME.</p><span className="setup-status">CONFIGURATION TECHNIQUE À TERMINER</span></div> : user ? <div className="member-layout">
@@ -964,7 +986,7 @@ function App() {
         {authMessage&&!supabase&&<p className="auth-message">{authMessage}</p>}
       </section>}
       </>}
-      <footer className="app-footer"><span>© 2027 BINÔME · Projet indépendant, non affilié à un SDIS.</span><nav aria-label="Informations juridiques"><button onClick={()=>go('Mentions légales')}>Mentions légales</button><button onClick={()=>go('Conditions d’utilisation')}>Conditions d’utilisation</button><button onClick={()=>go('Confidentialité')}>Confidentialité</button><button onClick={()=>go('Cookies')}>Cookies</button><button onClick={()=>go('Avertissement opérationnel')}>Avertissement opérationnel</button><button onClick={()=>go('Données personnelles')}>Données personnelles</button><button onClick={()=>go('Signalement')}>Signaler un problème</button></nav></footer>
+      <footer className="app-footer"><span>© 2027 BINÔME · Projet indépendant, non affilié à un SDIS.</span><nav aria-label="Informations juridiques"><button onClick={()=>go('Mentions légales')}>Mentions légales</button><button onClick={()=>go('Conditions d’utilisation')}>Conditions d’utilisation</button><button onClick={()=>go('Confidentialité')}>Confidentialité</button><button onClick={()=>go('Cookies')}>Cookies</button><button onClick={()=>go('Avertissement opérationnel')}>Avertissement opérationnel</button><button onClick={()=>go('Données personnelles')}>Données personnelles</button></nav></footer>
     </main>
   </div>;
 }
