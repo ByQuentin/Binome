@@ -17,6 +17,8 @@ const sheetCategories = ['SUAP','INCENDIE','FEUX ESPACES NATURELS','SECOURS ROUT
 const quizCategories = ['SUAP','INCENDIE','SECOURS ROUTIER','DIV','CHEF D’ÉQUIPE','CHEF D’AGRÈS'].sort((a,b)=>a.localeCompare(b,'fr'));
 const emptySheet = ():Sheet => ({id:'',category:'SUAP',kind:'Urgence',title:'',summary:'',body:[],tag:'',source:'',sort_order:0});
 const emptyQuestion = ():Question => ({id:'',category:'SUAP',question:'',answers:['','','',''],correct_index:0,explanation:'',sort_order:0});
+const routeSlug = (value:string) => value.normalize('NFD').split('').filter(char=>{const code=char.charCodeAt(0);return code<768||code>879;}).join('').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
+const sheetRouteSlug = (sheet:Sheet) => `${routeSlug(sheet.category)}/${routeSlug(sheet.title)}-${routeSlug(sheet.kind??'fiche')}`;
 
 export default function EditorPanel({supabase,isAdmin,currentUserId,onContentChanged,initialSheetId,onInitialSheetHandled,onOpenReportPage,onEditReportSheet}:Props) {
   const [tab,setTab] = useState<'Fiches'|'Quiz'|'Membres'|'Signalements'>('Fiches');
@@ -166,9 +168,10 @@ export default function EditorPanel({supabase,isAdmin,currentUserId,onContentCha
     if(!isAdmin) return;
     if(!window.confirm('Supprimer définitivement ce signalement ? Cette action est irréversible.')) return;
     setBusy(true);setError('');setMessage('');
-    const {error:e}=await supabase.from('user_reports').delete().eq('id',id);
+    const {data:deletedReports,error:e}=await supabase.from('user_reports').delete().eq('id',id).select('id');
     setBusy(false);
     if(e){setError('Impossible de supprimer le signalement : '+e.message);return;}
+    if(!deletedReports||deletedReports.length===0){setError("Aucun signalement n’a été supprimé. Vérifiez que votre compte dispose bien du rôle Admin.");return;}
     setReports(current=>current.filter(report=>report.id!==id));
     setSelectedReport(null);setReportNote('');setMessage('Signalement supprimé définitivement.');
   };
@@ -208,9 +211,12 @@ export default function EditorPanel({supabase,isAdmin,currentUserId,onContentCha
     try {
       const target=new URL(report.page_path,window.location.origin);
       if(target.origin!==window.location.origin) return null;
-      const relative=target.pathname.replace(/^\/Binome(?=\/|$)/,'');
-      const slug=relative.replace(/^\/fiches\//,'').replace(/^\/intervention\/(?:suap|divers|commandement)\//,'');
-      if(slug===relative||!slug) return null;
+      const basePath=import.meta.env.BASE_URL.endsWith('/')?import.meta.env.BASE_URL.slice(0,-1):import.meta.env.BASE_URL;
+      const pathname=basePath&&target.pathname.startsWith(basePath)?target.pathname.slice(basePath.length):target.pathname;
+      const prefixes=['/fiches/','/intervention/suap/','/intervention/divers/','/intervention/commandement/'];
+      const prefix=prefixes.find(value=>pathname.startsWith(value));
+      const slug=prefix?pathname.slice(prefix.length):'';
+      if(!slug) return null;
       return sheets.find(sheet=>sheetRouteSlug(sheet)===slug)??null;
     } catch { return null; }
   };
