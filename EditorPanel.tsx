@@ -17,6 +17,8 @@ const sheetCategories = ['SUAP','INCENDIE','FEUX ESPACES NATURELS','SECOURS ROUT
 const quizCategories = ['SUAP','INCENDIE','SECOURS ROUTIER','DIV','CHEF D’ÉQUIPE','CHEF D’AGRÈS'].sort((a,b)=>a.localeCompare(b,'fr'));
 const emptySheet = ():Sheet => ({id:'',category:'SUAP',kind:'Urgence',title:'',summary:'',body:[],tag:'',source:'',sort_order:0});
 const emptyQuestion = ():Question => ({id:'',category:'SUAP',question:'',answers:['','','',''],correct_index:0,explanation:'',sort_order:0});
+const routeSlug = (value:string) => value.normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
+const sheetRouteSlug = (sheet:Sheet) => `${routeSlug(sheet.category)}/${routeSlug(sheet.title)}-${routeSlug(sheet.kind??'fiche')}`;
 
 export default function EditorPanel({supabase,isAdmin,currentUserId,onContentChanged,initialSheetId,onInitialSheetHandled,onOpenReportPage,onEditReportSheet}:Props) {
   const [tab,setTab] = useState<'Fiches'|'Quiz'|'Membres'|'Signalements'>('Fiches');
@@ -208,9 +210,11 @@ export default function EditorPanel({supabase,isAdmin,currentUserId,onContentCha
     try {
       const target=new URL(report.page_path,window.location.origin);
       if(target.origin!==window.location.origin) return null;
-      const relative=target.pathname.replace(/^\/Binome(?=\/|$)/,'');
-      const slug=relative.replace(/^\/fiches\//,'').replace(/^\/intervention\/(?:suap|divers|commandement)\//,'');
-      if(slug===relative||!slug) return null;
+      const basePath=import.meta.env.BASE_URL.replace(/\\/$/,'');
+      const pathname=basePath&&target.pathname.startsWith(basePath)?target.pathname.slice(basePath.length):target.pathname;
+      const match=pathname.match(/^\\/(?:fiches|intervention\\/(?:suap|divers|commandement))\\/(.+)$/);
+      const slug=match?.[1];
+      if(!slug) return null;
       return sheets.find(sheet=>sheetRouteSlug(sheet)===slug)??null;
     } catch { return null; }
   };
