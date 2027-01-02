@@ -210,10 +210,11 @@ export default function EditorPanel({supabase,isAdmin,currentUserId,onContentCha
     try {
       const target=new URL(report.page_path,window.location.origin);
       if(target.origin!==window.location.origin) return null;
-      const basePath=import.meta.env.BASE_URL.replace(/\\/$/,'');
+      const basePath=import.meta.env.BASE_URL.endsWith('/')?import.meta.env.BASE_URL.slice(0,-1):import.meta.env.BASE_URL;
       const pathname=basePath&&target.pathname.startsWith(basePath)?target.pathname.slice(basePath.length):target.pathname;
-      const match=pathname.match(/^\\/(?:fiches|intervention\\/(?:suap|divers|commandement))\\/(.+)$/);
-      const slug=match?.[1];
+      const prefixes=['/fiches/','/intervention/suap/','/intervention/divers/','/intervention/commandement/'];
+      const prefix=prefixes.find(value=>pathname.startsWith(value));
+      const slug=prefix?pathname.slice(prefix.length):'';
       if(!slug) return null;
       return sheets.find(sheet=>sheetRouteSlug(sheet)===slug)??null;
     } catch { return null; }
