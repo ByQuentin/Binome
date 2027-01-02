@@ -1591,3 +1591,30 @@ h1,h2,h3,.brand b,.hero h1,.page-heading h1,.detail-head h1{
 }
 
 
+
+/* Signalement directement depuis les fiches */
+.sheet-report-box{margin-top:20px;padding:18px;border:1px solid var(--line);border-left:3px solid var(--red,#c82b36);border-radius:7px;background:var(--surface);display:flex;flex-direction:column;gap:14px}
+.sheet-report-header{display:flex;align-items:center;gap:13px}
+.sheet-report-symbol{width:38px;height:38px;flex:0 0 38px;display:grid;place-items:center;border-radius:6px;background:var(--surface-soft);color:var(--red,#c82b36)}
+.sheet-report-copy{min-width:0;flex:1}
+.sheet-report-copy b{display:block;color:var(--text);font-size:13px}
+.sheet-report-copy p,.sheet-report-login p{margin:4px 0 0;color:var(--muted);font-size:11px;line-height:1.55}
+.sheet-report-trigger{width:auto;flex:0 0 auto;white-space:nowrap;padding:10px 13px}
+.sheet-report-form{display:flex;flex-direction:column;gap:10px;padding-top:13px;border-top:1px solid var(--line)}
+.sheet-report-form label{color:var(--text);font-size:11px;font-weight:750}
+.sheet-report-form textarea{width:100%;padding:12px;border:1px solid var(--line);border-radius:5px;background:var(--bg);color:var(--text);font:inherit;font-size:12px;line-height:1.6;resize:vertical}
+.sheet-report-form .report-context{margin:0}
+.sheet-report-login{padding-top:12px;border-top:1px solid var(--line)}
+.sheet-report-login .primary-btn{margin-top:10px}
+.sheet-report-feedback{margin:0}
+.report-assistance-lock{display:flex;align-items:flex-start;gap:11px;padding:13px;border:1px solid var(--line);border-left:3px solid var(--red,#c82b36);border-radius:5px;background:var(--surface-soft);color:var(--text)}
+.report-assistance-lock>svg{flex:0 0 auto;color:var(--red,#c82b36);margin-top:1px}
+.report-assistance-lock b{display:block;font-size:12px}
+.report-assistance-lock p{margin:4px 0 0;color:var(--muted);font-size:11px;line-height:1.55}
+.report-status-dot.status-en-attente{background:#c78d36}
+.report-status-dot.status-pris-en-compte{background:#5b87be}
+.report-status-dot.status-besoin-assistance{background:#c07845}
+.report-status-dot.status-non-résolu{background:#b97842}
+.report-status-dot.status-pas-un-bug{background:#858b95}
+.report-status-dot.status-résolu{background:#4b9b70}
+@media(max-width:620px){.sheet-report-box{padding:14px}.sheet-report-header{align-items:flex-start;flex-wrap:wrap}.sheet-report-copy{flex:1 1 calc(100% - 55px)}.sheet-report-trigger{margin-left:51px}}
