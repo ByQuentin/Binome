@@ -8,6 +8,8 @@ type Sheet = { id:string; category:string; kind:'Révision'|'Formation'|'Urgence
 type Question = { id:string; category:string; question:string; answers:string[]; correct_index:number; explanation:string; sort_order:number };
 type Member = { id:string; email:string|null; display_name:string|null; role:AppRole; organization_name:string|null; created_at:string };
 type ReportStatus = 'En attente'|'Pris en compte'|'Besoin assistance'|'Non résolu'|'Pas un bug'|'Résolu';
+type ReportFolder = ReportStatus|'Tous';
+const reportFolders:ReportFolder[] = ['En attente','Pris en compte','Besoin assistance','Non résolu','Pas un bug','Résolu','Tous'];
 type Report = {id:string;user_id:string|null;category:string;subject:string;message:string;page_path:string|null;status:ReportStatus;admin_note:string|null;created_at:string;updated_at:string};
 type Props = { supabase:SupabaseClient; isAdmin:boolean; currentUserId:string; onContentChanged:()=>Promise<void> };
 const roleLabels:Record<AppRole,string> = {admin:'Admin',editeur:'Éditeur',vip:'VIP',pompier:'Pompier',civil:'Civil'};
@@ -23,6 +25,7 @@ export default function EditorPanel({supabase,isAdmin,currentUserId,onContentCha
   const [members,setMembers] = useState<Member[]>([]);
   const [reports,setReports] = useState<Report[]>([]);
   const [selectedReport,setSelectedReport] = useState<string|null>(null);
+  const [reportFolder,setReportFolder] = useState<ReportFolder>('En attente');
   const [reportNote,setReportNote] = useState('');
   const [sheetDraft,setSheetDraft] = useState<Sheet>(emptySheet());
   const [questionDraft,setQuestionDraft] = useState<Question>(emptyQuestion());
@@ -145,7 +148,7 @@ export default function EditorPanel({supabase,isAdmin,currentUserId,onContentCha
   const updateReportStatus = async (id:string,status:Report['status']) => {
     const {error:e}=await supabase.from('user_reports').update({status,updated_at:new Date().toISOString()}).eq('id',id);
     if(e){setError('Impossible de modifier le statut : '+e.message);return;}
-    setReports(current=>current.map(report=>report.id===id?{...report,status}:report));setMessage('Statut du signalement mis à jour.');
+    setReports(current=>current.map(report=>report.id===id?{...report,status}:report));setReportFolder(status);setMessage('Statut du signalement mis à jour.');
   };
   const saveReportNote = async (id:string) => {
     const {error:e}=await supabase.from('user_reports').update({admin_note:reportNote.trim()||null,updated_at:new Date().toISOString()}).eq('id',id);
@@ -180,7 +183,9 @@ export default function EditorPanel({supabase,isAdmin,currentUserId,onContentCha
   );
   const availableQuizCategories=[...new Set([...quizCategories,...questions.map(q=>q.category)])].sort((a,b)=>a.localeCompare(b,'fr'));
   const filteredQuestions=questions.filter(q=>(q.question+' '+q.category).toLowerCase().includes(search.toLowerCase())&&(questionCategoryFilter==='Toutes'||q.category===questionCategoryFilter)).sort((a,b)=>a.category.localeCompare(b.category,'fr')||a.question.localeCompare(b.question,'fr'));
-  const filteredReports=reports.filter(r=>(r.subject+' '+r.category+' '+r.message+' '+r.status).toLowerCase().includes(search.toLowerCase()));
+  const reportFolderCounts=reports.reduce((counts,report)=>{counts[report.status]=(counts[report.status]??0)+1;return counts;},{} as Record<ReportStatus,number>);
+  const folderReports=reports.filter(report=>reportFolder==='Tous'||report.status===reportFolder);
+  const filteredReports=folderReports.filter(r=>(r.subject+' '+r.category+' '+r.message+' '+r.status).toLowerCase().includes(search.toLowerCase()));
 
   return <section className="content editor-content">
     <div className="admin-heading"><div><span className="eyebrow red">BINÔME / ADMINISTRATION</span><h1>Centre d’administration</h1><p>Gérez les contenus et les accès de la communauté.</p></div><div className="admin-heading-mark"><Shield size={22}/><span>ZONE PRIVÉE</span></div></div>
@@ -251,12 +256,13 @@ export default function EditorPanel({supabase,isAdmin,currentUserId,onContentCha
       </form>
     </div>}
     {tab==='Signalements'&&<div className="reports-workspace">
-      <aside className="editor-list-panel reports-directory"><div className="editor-panel-head"><div><span className="eyebrow">RETOURS UTILISATEURS</span><b>Signalements reçus</b></div><div className="members-total"><strong>{reports.length}</strong><span>TOTAL</span></div></div>
-        <div className="members-search"><Search size={16}/><input aria-label="Rechercher un signalement" value={search} onChange={e=>setSearch(e.target.value)} placeholder="Sujet, type ou contenu…"/></div>
-        <div className="editor-list-count">{filteredReports.length} signalement(s) · {reports.filter(r=>r.status==='En attente').length} en attente</div>
-        <div className="reports-list">{filteredReports.map(r=><button key={r.id} className={selectedReport===r.id?'selected':''} onClick={()=>{setSelectedReport(r.id);setReportNote(r.admin_note??'');}}><span className={'report-status-dot status-'+r.status.toLowerCase().replace(' ','-')}/><span><b>{r.subject}</b><small>{r.category} · {new Date(r.created_at).toLocaleDateString('fr-FR')} · {r.status}</small></span><ChevronRight size={15}/></button>)}{filteredReports.length===0&&<p className="editor-empty">Aucun signalement correspondant.</p>}</div>
+      <aside className="editor-list-panel reports-directory"><div className="editor-panel-head"><div><span className="eyebrow">RETOURS UTILISATEURS</span><b>Dossiers de signalement</b></div><div className="members-total"><strong>{reports.length}</strong><span>DOSSIERS</span></div></div>
+        <div className="reports-folders" aria-label="Classer les signalements par état">{reportFolders.map(folder=><button key={folder} type="button" className={reportFolder===folder?'active':''} onClick={()=>{setReportFolder(folder);setSelectedReport(null);setReportNote('');setSearch('');}}><span>{folder}</span><b>{folder==='Tous'?reports.length:reportFolderCounts[folder]??0}</b></button>)}</div>
+        <div className="members-search"><Search size={16}/><input aria-label="Rechercher un dossier" value={search} onChange={e=>setSearch(e.target.value)} placeholder="Sujet, type ou contenu…"/></div>
+        <div className="editor-list-count">{filteredReports.length} dossier(s) dans « {reportFolder} »</div>
+        <div className="reports-list">{filteredReports.map(r=><button key={r.id} className={selectedReport===r.id?'selected':''} onClick={()=>{setSelectedReport(r.id);setReportNote(r.admin_note??'');}}><span className={'report-status-dot status-'+r.status.toLowerCase().replace(' ','-')}/><span><b>{r.subject}</b><small>{r.category} · {new Date(r.created_at).toLocaleDateString('fr-FR')} · {r.status}</small></span><ChevronRight size={15}/></button>)}{filteredReports.length===0&&<p className="editor-empty">{search?'Aucun dossier correspondant.':'Aucun dossier dans cette catégorie.'}</p>}</div>
       </aside>
-      <div className="report-detail-column">{(()=>{const report=reports.find(r=>r.id===selectedReport);return report?<article className="editor-form report-detail"><span className="eyebrow">{report.category.toUpperCase()}</span><h2>{report.subject}</h2><p className="report-detail-date">Reçu le {new Date(report.created_at).toLocaleString('fr-FR')}</p><p className="report-detail-page">Signalé par : {members.find(member=>member.id===report.user_id)?.display_name||members.find(member=>member.id===report.user_id)?.email||(report.user_id?'Compte membre':'Compte supprimé ou anonymisé')}</p><div className="report-detail-message">{report.message}</div><p className="report-detail-page">Page concernée : {report.page_path||'Non précisée'}</p>{report.status==='Besoin assistance'&&!isAdmin?<div className="report-assistance-lock"><Shield size={17}/><div><b>Pris en charge par l’administrateur</b><p>Ce signalement a été transmis à l’administrateur. Seul lui peut désormais modifier son état ou son suivi.</p></div></div>:<><label>État du traitement<select value={report.status} onChange={e=>void updateReportStatus(report.id,e.target.value as ReportStatus)}><option>En attente</option><option>Pris en compte</option><option>Besoin assistance</option><option>Non résolu</option><option>Pas un bug</option><option>Résolu</option></select></label><label>Note interne<textarea rows={5} maxLength={2000} value={reportNote} onChange={e=>setReportNote(e.target.value)} placeholder="Suivi interne, réponse apportée, action réalisée…"/></label><button type="button" className="primary-btn" onClick={()=>void saveReportNote(report.id)}><Save size={16}/> Enregistrer la note</button></>}</article>:<div className="editor-form members-empty-state"><div className="members-empty-icon"><Flag size={25}/></div><span className="eyebrow">SUIVI DES RETOURS</span><h2>Sélectionnez un signalement</h2><p>Les signalements envoyés depuis l’application apparaîtront ici pour être traités par l’équipe.</p></div>;})()}</div>
+      <div className="report-detail-column">{(()=>{const report=filteredReports.find(r=>r.id===selectedReport);return report?<article className="editor-form report-detail"><span className="eyebrow">{report.category.toUpperCase()}</span><h2>{report.subject}</h2><p className="report-detail-date">Reçu le {new Date(report.created_at).toLocaleString('fr-FR')}</p><p className="report-detail-page">Signalé par : {members.find(member=>member.id===report.user_id)?.display_name||members.find(member=>member.id===report.user_id)?.email||(report.user_id?'Compte membre':'Compte supprimé ou anonymisé')}</p><div className="report-detail-message">{report.message}</div><p className="report-detail-page">Page concernée : {report.page_path||'Non précisée'}</p>{report.status==='Besoin assistance'&&!isAdmin?<div className="report-assistance-lock"><Shield size={17}/><div><b>Pris en charge par l’administrateur</b><p>Ce signalement a été transmis à l’administrateur. Seul lui peut désormais modifier son état ou son suivi.</p></div></div>:<><label>État du traitement<select value={report.status} onChange={e=>void updateReportStatus(report.id,e.target.value as ReportStatus)}><option>En attente</option><option>Pris en compte</option><option>Besoin assistance</option><option>Non résolu</option><option>Pas un bug</option><option>Résolu</option></select></label><label>Note interne<textarea rows={5} maxLength={2000} value={reportNote} onChange={e=>setReportNote(e.target.value)} placeholder="Suivi interne, réponse apportée, action réalisée…"/></label><button type="button" className="primary-btn" onClick={()=>void saveReportNote(report.id)}><Save size={16}/> Enregistrer la note</button></>}</article>:<div className="editor-form members-empty-state"><div className="members-empty-icon"><Flag size={25}/></div><span className="eyebrow">SUIVI DES RETOURS</span><h2>Sélectionnez un signalement</h2><p>Les signalements envoyés depuis l’application apparaîtront ici pour être traités par l’équipe.</p></div>;})()}</div>
     </div>}
     {tab==='Membres'&&<div className="members-workspace">
       <aside className="editor-list-panel members-directory">

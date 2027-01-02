@@ -1618,3 +1618,18 @@ h1,h2,h3,.brand b,.hero h1,.page-heading h1,.detail-head h1{
 .report-status-dot.status-pas-un-bug{background:#858b95}
 .report-status-dot.status-résolu{background:#4b9b70}
 @media(max-width:620px){.sheet-report-box{padding:14px}.sheet-report-header{align-items:flex-start;flex-wrap:wrap}.sheet-report-copy{flex:1 1 calc(100% - 55px)}.sheet-report-trigger{margin-left:51px}}
+
+/* BINÔME 0.24.0 — dossiers de signalement et compteurs de navigation */
+.edition-nav-copy{flex:1;min-width:0}
+.edition-nav-badges{display:flex;align-items:center;gap:4px;margin-left:auto}
+.nav-alert-count{display:inline-flex;align-items:center;justify-content:center;min-width:19px;height:19px;padding:0 5px;border-radius:999px;color:#fff;font-size:9px;font-weight:850;line-height:1;font-variant-numeric:tabular-nums}
+.nav-alert-count.pending{background:#bd303d}
+.nav-alert-count.assistance{background:#b87535}
+.reports-folders{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;padding:10px;border-bottom:1px solid var(--line)}
+.reports-folders button{display:flex;align-items:center;justify-content:space-between;gap:7px;min-width:0;padding:9px 10px;border:1px solid var(--line);border-radius:5px;background:var(--surface);color:var(--muted);font:inherit;font-size:10px;text-align:left;cursor:pointer;transition:background .15s,border-color .15s,color .15s}
+.reports-folders button span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.reports-folders button b{display:grid;place-items:center;min-width:18px;height:18px;padding:0 4px;border-radius:999px;background:var(--surface-soft);color:var(--muted);font-size:9px;font-variant-numeric:tabular-nums}
+.reports-folders button.active{border-color:var(--accent);background:var(--surface-soft);color:var(--text);font-weight:800}
+.reports-folders button.active b{background:var(--accent);color:#fff}
+@media(max-width:850px){.reports-folders{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media(max-width:560px){.reports-folders{grid-template-columns:repeat(2,minmax(0,1fr));padding:9px}.nav-alert-count{min-width:18px;height:18px}}
