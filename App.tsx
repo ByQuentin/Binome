@@ -592,7 +592,7 @@ function App() {
     try {
       const target = new URL(path,window.location.origin);
       if (target.origin !== window.location.origin) return;
-      window.location.assign(target.pathname+target.search+target.hash);
+      window.open(target.href,'_blank','noopener,noreferrer');
     } catch { /* Un chemin invalide ne doit pas interrompre l’administration. */ }
   };
   const editReportedSheet = (path:string) => {
