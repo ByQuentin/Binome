@@ -1,5 +1,5 @@
 const BASE = new URL('./', self.location).pathname;
-const CACHE = 'binome-shell-v18';
+const CACHE = 'binome-shell-v19';
 const CORE = [
   BASE,
   `${BASE}index.html`,

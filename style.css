@@ -1633,3 +1633,13 @@ h1,h2,h3,.brand b,.hero h1,.page-heading h1,.detail-head h1{
 .reports-folders button.active b{background:var(--accent);color:#fff}
 @media(max-width:850px){.reports-folders{grid-template-columns:repeat(4,minmax(0,1fr))}}
 @media(max-width:560px){.reports-folders{grid-template-columns:repeat(2,minmax(0,1fr));padding:9px}.nav-alert-count{min-width:18px;height:18px}}
+
+
+/* BINÔME 0.25.0 — actions rapides dans les signalements */
+.report-action-row{display:flex;flex-wrap:wrap;gap:8px;margin-top:-3px}
+.report-open-page,.report-edit-sheet{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:36px;padding:9px 12px;border:1px solid var(--line);border-radius:5px;background:var(--surface-soft);color:var(--text);font:inherit;font-size:10px;font-weight:800;cursor:pointer}
+.report-open-page:hover,.report-edit-sheet:hover{border-color:var(--accent);color:var(--accent)}
+.report-delete-btn{display:inline-flex;align-items:center;justify-content:center;align-self:flex-start;gap:8px;margin-top:8px;padding:10px 12px;border:1px solid rgba(190,48,61,.45);border-radius:5px;background:rgba(190,48,61,.08);color:#d94b58;font:inherit;font-size:10px;font-weight:800;cursor:pointer}
+.report-delete-btn:hover{background:rgba(190,48,61,.15)}
+.report-delete-btn:disabled{opacity:.5;cursor:wait}
+@media(max-width:560px){.report-action-row{flex-direction:column}.report-action-row button,.report-delete-btn{width:100%}.report-delete-btn{align-self:stretch}}

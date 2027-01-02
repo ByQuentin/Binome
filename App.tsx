@@ -122,7 +122,7 @@ const nav: {label:Page; icon:any}[] = [
 const nominalLoss: Record<string, {flow:number; loss:number}> = {
   '45': {flow:250,loss:1.5}, '70': {flow:500,loss:0.55}, '110': {flow:1000,loss:0.28}
 };
-const APP_VERSION = '0.24.0';
+const APP_VERSION = '0.25.0';
 const supabaseUrl = (import.meta.env.VITE_SUPABASE_URL as string | undefined) || 'https://jmljypcvhxhidmcuecik.supabase.co';
 const supabaseAnonKey = (import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined) || 'sb_publishable_zFNLejwB5eGod9lREqaXlg_uhce60Q_';
 const supabase: SupabaseClient = createClient(supabaseUrl, supabaseAnonKey);
@@ -252,6 +252,7 @@ function App() {
   const [user,setUser] = useState<User|null>(null);
   const [profile,setProfile] = useState<MemberProfile|null>(null);
   const [reportCounts,setReportCounts] = useState({pending:0,assistance:0});
+  const [editorTargetSheetId,setEditorTargetSheetId] = useState<string|null>(null);
   const [authMode,setAuthMode] = useState<'login'|'signup'>('login');
   const [displayName,setDisplayName] = useState('');
   const [profileName,setProfileName] = useState('');
@@ -587,6 +588,25 @@ function App() {
     setQuizCategory(null); setMenuOpen(false); setQuery(''); setCategory('TOUT'); setGlobalSearchOpen(false); setGlobalQuery('');
   };
   const openSheet = (sheet:Sheet) => { setPage('Fiches'); setIntervention(false); setOpened(sheet); setMenuOpen(false); };
+  const openReportPage = (path:string) => {
+    try {
+      const target = new URL(path,window.location.origin);
+      if (target.origin !== window.location.origin) return;
+      window.location.assign(target.pathname+target.search+target.hash);
+    } catch { /* Un chemin invalide ne doit pas interrompre l’administration. */ }
+  };
+  const editReportedSheet = (path:string) => {
+    try {
+      const target = new URL(path,window.location.origin);
+      if (target.origin !== window.location.origin) return;
+      const route = readAppRoute(target.pathname);
+      if (!route.sheetSlug) return;
+      const targetSheet = sheets.find(sheet=>sheetRouteSlug(sheet)===route.sheetSlug);
+      if (!targetSheet) return;
+      setEditorTargetSheetId(targetSheet.id);
+      go('Édition');
+    } catch { /* Le lien du signalement ne correspond pas à une fiche connue. */ }
+  };
   const toggleFav = async (id:string) => {
     if (!user || !supabase) { go('Membre'); return; }
     if (favorites.includes(id)) {
@@ -868,7 +888,7 @@ function App() {
         <SheetReport sheet={opened} supabase={supabase} user={user} onLogin={()=>go('Membre')}/>
       </section> : <>
       {['Mentions légales','Conditions d’utilisation','Confidentialité','Cookies','Avertissement opérationnel','Données personnelles'].includes(page) && <LegalPages page={page as LegalPageKey} onNavigate={go}/>}
-      {page==='Édition' && profile && (profile.role==='admin'||profile.role==='editeur') && <EditorPanel supabase={supabase} isAdmin={profile.role==='admin'} currentUserId={user?.id??''} onContentChanged={refreshContent}/>}
+      {page==='Édition' && profile && (profile.role==='admin'||profile.role==='editeur') && <EditorPanel supabase={supabase} isAdmin={profile.role==='admin'} currentUserId={user?.id??''} onContentChanged={refreshContent} initialSheetId={editorTargetSheetId} onInitialSheetHandled={()=>setEditorTargetSheetId(null)} onOpenReportPage={openReportPage} onEditReportSheet={editReportedSheet}/>}
       {page==='Accueil' && <section className="content home-content">
         <div className="home-heading home-welcome-panel">
           <div className="home-heading-copy">
