@@ -168,9 +168,10 @@ export default function EditorPanel({supabase,isAdmin,currentUserId,onContentCha
     if(!isAdmin) return;
     if(!window.confirm('Supprimer définitivement ce signalement ? Cette action est irréversible.')) return;
     setBusy(true);setError('');setMessage('');
-    const {error:e}=await supabase.from('user_reports').delete().eq('id',id);
+    const {data:deletedReports,error:e}=await supabase.from('user_reports').delete().eq('id',id).select('id');
     setBusy(false);
     if(e){setError('Impossible de supprimer le signalement : '+e.message);return;}
+    if(!deletedReports||deletedReports.length===0){setError("Aucun signalement n’a été supprimé. Vérifiez que votre compte dispose bien du rôle Admin.");return;}
     setReports(current=>current.filter(report=>report.id!==id));
     setSelectedReport(null);setReportNote('');setMessage('Signalement supprimé définitivement.');
   };
